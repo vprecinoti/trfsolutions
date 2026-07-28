@@ -117,21 +117,8 @@ export default function DashboardPage() {
       </button>
 
       <div className="w-full max-w-[1000px]">
-        {/* Logo */}
-        <div className="mb-3 flex justify-start">
-          <Image
-            src="/logowhite.svg"
-            alt="TRF Logo"
-            width={130}
-            height={74}
-            className="object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] w-[70px] h-auto md:w-[112px]"
-            priority
-            loading="eager"
-          />
-        </div>
-
         {/* Header */}
-        <header className="flex flex-col md:flex-row md:justify-between md:items-end mb-8 md:mb-12 gap-4 md:gap-0">
+        <header className="flex flex-col md:flex-row md:justify-between md:items-end mb-8 md:mb-12 gap-6 md:gap-0">
           <div>
             <h1 className="text-[2.2rem] md:text-[3.5rem] font-bold tracking-[-1px] md:tracking-[-2px] leading-[1.1] text-white">
               Bem-vindo,
@@ -140,8 +127,17 @@ export default function DashboardPage() {
             </h1>
           </div>
           
-          {/* Date */}
+          {/* Logo and Date */}
           <div className="flex flex-col items-start md:items-end md:mb-2">
+            <Image
+              src="/logowhite.svg"
+              alt="TRF Logo"
+              width={130}
+              height={74}
+              className="mb-4 object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] w-[70px] h-auto md:w-[112px]"
+              priority
+              loading="eager"
+            />
             <span className="text-[0.75rem] md:text-[0.9rem] font-semibold text-[#3A8DFF] tracking-[2px] mb-1">
               HOJE
             </span>
