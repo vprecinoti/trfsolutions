@@ -122,9 +122,9 @@ export default function DashboardPage() {
           <Image
             src="/logowhite.svg"
             alt="TRF Logo"
-            width={185}
-            height={105}
-            className="object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] w-[100px] h-auto md:w-[160px]"
+            width={130}
+            height={74}
+            className="object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] w-[70px] h-auto md:w-[112px]"
             priority
             loading="eager"
           />
