@@ -16,8 +16,6 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { CurrentUserData } from '../auth/decorators/current-user.decorator';
 
-const ADMIN_EMAIL = 'admin@thiagoplatform.com';
-
 interface LogErrorBody {
   formularioId?: string;
   errorType: string;
@@ -76,11 +74,12 @@ export class ErrorLogsController {
     @Query('errorType') errorType?: string,
     @Query('userId') userId?: string,
   ) {
-    if (user.email !== ADMIN_EMAIL) {
+    if (user.role !== 'ADMIN') {
       throw new ForbiddenException('Acesso negado');
     }
     return this.errorLogsService.listAllErrors({
-      resolved: resolved === 'true' ? true : resolved === 'false' ? false : undefined,
+      resolved:
+        resolved === 'true' ? true : resolved === 'false' ? false : undefined,
       errorType,
       userId,
     });
@@ -88,11 +87,8 @@ export class ErrorLogsController {
 
   // GET /error-logs/admin/:id - Admin: buscar erro específico (com payload)
   @Get('admin/:id')
-  getOne(
-    @CurrentUser() user: CurrentUserData,
-    @Param('id') id: string,
-  ) {
-    if (user.email !== ADMIN_EMAIL) {
+  getOne(@CurrentUser() user: CurrentUserData, @Param('id') id: string) {
+    if (user.role !== 'ADMIN') {
       throw new ForbiddenException('Acesso negado');
     }
     return this.errorLogsService.getError(id);
@@ -100,11 +96,8 @@ export class ErrorLogsController {
 
   // POST /error-logs/admin/:id/resolve - Admin: marca como resolvido
   @Post('admin/:id/resolve')
-  resolve(
-    @CurrentUser() user: CurrentUserData,
-    @Param('id') id: string,
-  ) {
-    if (user.email !== ADMIN_EMAIL) {
+  resolve(@CurrentUser() user: CurrentUserData, @Param('id') id: string) {
+    if (user.role !== 'ADMIN') {
       throw new ForbiddenException('Acesso negado');
     }
     return this.errorLogsService.markResolved(id);

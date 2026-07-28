@@ -114,10 +114,6 @@ export function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth >= 1024) {
         setMobileOpen(false);
@@ -140,11 +136,11 @@ export function Sidebar() {
       if (!item.roles) return true;
       const hasRole = item.roles.includes(user?.role || "");
       if (item.superAdminOnly) {
-        return hasRole && user?.email === 'admin@thiagoplatform.com';
+        return hasRole;
       }
       return hasRole;
     });
-  }, [user?.role, user?.email]);
+  }, [user?.role]);
 
   const userInitial = useMemo(() => user?.name?.charAt(0).toUpperCase() || "U", [user?.name]);
   const roleLabel = useMemo(() => {
@@ -159,11 +155,13 @@ export function Sidebar() {
       <div className={`p-6 ${isCollapsed ? "flex justify-center" : ""}`}>
         <Link href="/dashboard" className={`flex items-center ${isCollapsed ? "justify-center" : "gap-3"}`}>
           <Image
-            src="/trf-logo.png"
+            src="/logowhite.svg"
             alt="TRF Logo"
-            width={isCollapsed ? 40 : 110}
-            height={isCollapsed ? 40 : 110}
-            className="object-contain cursor-pointer hover:opacity-80 transition-opacity"
+            width={85}
+            height={48}
+            priority
+            loading="eager"
+            className={`object-contain h-auto cursor-pointer hover:opacity-80 transition-opacity ${isCollapsed ? "w-9" : "w-[85px]"}`}
           />
         </Link>
       </div>
@@ -226,11 +224,13 @@ export function Sidebar() {
       <div className="p-6">
         <Link href="/dashboard" className="flex items-center gap-3">
           <Image
-            src="/trf-logo.png"
+            src="/logowhite.svg"
             alt="TRF Logo"
-            width={110}
-            height={110}
-            className="object-contain cursor-pointer hover:opacity-80 transition-opacity"
+            width={85}
+            height={48}
+            priority
+            loading="eager"
+            className="w-[85px] h-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
           />
         </Link>
       </div>

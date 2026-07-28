@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Header } from "@/components/dashboard/Header";
 import { 
   Users, Search, Mail, Phone, Calendar, 
   Loader2, Plus, ChevronRight, ChevronLeft, UserCircle
 } from "lucide-react";
 import Link from "next/link";
-import { getLeads, Lead } from "@/lib/api/leads";
+import { getLeadsPage, Lead } from "@/lib/api/leads";
+import { useAuthStore } from "@/store/auth";
 
 const ITEMS_PER_PAGE = 20;
 
@@ -16,32 +17,30 @@ export default function ClientesPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("TODOS");
-  const [userRole, setUserRole] = useState<string>("BASIC");
   const [currentPage, setCurrentPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const userRole = useAuthStore((state) => state.user?.role || "BASIC");
 
   useEffect(() => {
-    loadLeads();
-    
-    if (typeof window !== "undefined") {
-      const userStr = localStorage.getItem("user");
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          setUserRole(user.role || "BASIC");
-        } catch (err) {
-          console.error("Erro ao parsear usuário:", err);
-        }
-      }
-    }
-  }, []);
+    const timer = window.setTimeout(() => { void loadLeads(); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [currentPage, searchTerm, statusFilter]);
 
   const isAdmin = userRole === "ADMIN";
 
   const loadLeads = async () => {
     try {
       setLoading(true);
-      const data = await getLeads();
-      setLeads(data);
+      const data = await getLeadsPage({
+        page: currentPage,
+        pageSize: ITEMS_PER_PAGE,
+        search: searchTerm || undefined,
+        status: statusFilter,
+      });
+      setLeads(data.items);
+      setTotal(data.total);
+      setTotalPages(data.totalPages);
     } catch (err) {
       console.error("Erro ao carregar clientes:", err);
     } finally {
@@ -72,25 +71,8 @@ export default function ClientesPage() {
     return colors[status] || "bg-white/10 text-white/60 border-white/20";
   }, []);
 
-  const filteredLeads = useMemo(() => {
-    return leads.filter(lead => {
-      const searchLower = searchTerm.toLowerCase();
-      const matchesSearch = 
-        lead.nome.toLowerCase().includes(searchLower) ||
-        lead.email.toLowerCase().includes(searchLower) ||
-        (lead.telefone && lead.telefone.includes(searchTerm));
-      
-      const matchesStatus = statusFilter === "TODOS" || lead.status === statusFilter;
-      
-      return matchesSearch && matchesStatus;
-    });
-  }, [leads, searchTerm, statusFilter]);
-
-  const totalPages = Math.ceil(filteredLeads.length / ITEMS_PER_PAGE);
-  const paginatedLeads = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredLeads.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredLeads, currentPage]);
+  const filteredLeads = leads;
+  const paginatedLeads = leads;
 
   useEffect(() => {
     setCurrentPage(1);
@@ -328,7 +310,7 @@ export default function ClientesPage() {
             {/* Footer com paginação */}
             <div className="px-4 sm:px-6 py-3 bg-white/[0.02] border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3">
               <p className="text-sm text-white/50">
-                {filteredLeads.length} cliente{filteredLeads.length !== 1 ? 's' : ''} 
+                {total} cliente{total !== 1 ? 's' : ''}
                 {totalPages > 1 && ` • Página ${currentPage} de ${totalPages}`}
               </p>
               

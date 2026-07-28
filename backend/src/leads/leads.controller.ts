@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Param, Delete, Put, Body, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Delete,
+  Put,
+  Body,
+  UseGuards,
+  Query,
+} from '@nestjs/common';
 import { LeadsService } from './leads.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -15,6 +25,7 @@ interface CreateLeadDto {
 }
 
 interface UpdateLeadDto {
+  feedback?: string;
   nome?: string;
   email?: string;
   telefone?: string;
@@ -31,8 +42,27 @@ export class LeadsController {
 
   // GET /leads - Listar todos os leads (Admin vê todos, usuário vê apenas os seus)
   @Get()
-  findAll(@CurrentUser() user: CurrentUserData) {
+  findAll(
+    @CurrentUser() user: CurrentUserData,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+  ) {
+    if (page || pageSize || search || status) {
+      return this.leadsService.findPage(user.id, user.role, {
+        page: Number(page) || 1,
+        pageSize: Number(pageSize) || 20,
+        search,
+        status,
+      });
+    }
     return this.leadsService.findAll(user.id, user.role);
+  }
+
+  @Get('options')
+  findOptions(@CurrentUser() user: CurrentUserData) {
+    return this.leadsService.findOptions(user.id, user.role);
   }
 
   // POST /leads - Criar novo lead
@@ -41,15 +71,17 @@ export class LeadsController {
     @CurrentUser() user: CurrentUserData,
     @Body() createLeadDto: CreateLeadDto,
   ) {
-    return this.leadsService.create(user.id, user.name, user.email, createLeadDto);
+    return this.leadsService.create(
+      user.id,
+      user.name,
+      user.email,
+      createLeadDto,
+    );
   }
 
   // GET /leads/:id - Buscar lead por ID
   @Get(':id')
-  findOne(
-    @Param('id') id: string,
-    @CurrentUser() user: CurrentUserData,
-  ) {
+  findOne(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
     return this.leadsService.findOne(id, user.id, user.role);
   }
 
@@ -75,11 +107,7 @@ export class LeadsController {
 
   // DELETE /leads/:id - Deletar lead
   @Delete(':id')
-  remove(
-    @Param('id') id: string,
-    @CurrentUser() user: CurrentUserData,
-  ) {
+  remove(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
     return this.leadsService.remove(id, user.id, user.role);
   }
 }
-

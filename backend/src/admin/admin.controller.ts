@@ -11,24 +11,30 @@ export class AdminController {
   constructor(private adminService: AdminService) {}
 
   @Get('system-stats')
-  async getSystemStats(@CurrentUser() user: CurrentUserData): Promise<SystemStats> {
-    if (user.email !== 'admin@thiagoplatform.com') {
+  async getSystemStats(
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<SystemStats> {
+    if (user.role !== 'ADMIN') {
       throw new ForbiddenException('Acesso negado');
     }
     return this.adminService.getSystemStats();
   }
 
   @Get('recent-activity')
-  async getRecentActivity(@CurrentUser() user: CurrentUserData): Promise<ActivityItem[]> {
-    if (user.email !== 'admin@thiagoplatform.com') {
+  async getRecentActivity(
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<ActivityItem[]> {
+    if (user.role !== 'ADMIN') {
       throw new ForbiddenException('Acesso negado');
     }
     return this.adminService.getRecentActivity();
   }
 
   @Get('system-alerts')
-  async getSystemAlerts(@CurrentUser() user: CurrentUserData): Promise<SystemAlert[]> {
-    if (user.email !== 'admin@thiagoplatform.com') {
+  async getSystemAlerts(
+    @CurrentUser() user: CurrentUserData,
+  ): Promise<SystemAlert[]> {
+    if (user.role !== 'ADMIN') {
       throw new ForbiddenException('Acesso negado');
     }
     return this.adminService.getSystemAlerts();

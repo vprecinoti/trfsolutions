@@ -1,6 +1,19 @@
-import { IsOptional, IsString, IsArray, IsInt, IsObject, Min, Max } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsArray,
+  IsInt,
+  IsObject,
+  IsUUID,
+  Min,
+  Max,
+} from 'class-validator';
 
 export class CreateFormularioDto {
+  @IsOptional()
+  @IsUUID()
+  leadId?: string;
+
   @IsOptional()
   @IsString()
   clienteNome?: string;
@@ -32,4 +45,3 @@ export class CreateFormularioDto {
   @Max(100)
   progresso?: number;
 }
-

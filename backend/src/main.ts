@@ -1,25 +1,43 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.set('trust proxy', 1);
+  // Formulários completos e PDFs em base64 ultrapassam facilmente o padrão de 100 KB.
+  // O teto continua limitado para evitar consumo irrestrito de memória.
+  app.useBodyParser('json', { limit: '20mb' });
+  app.useBodyParser('urlencoded', { limit: '20mb', extended: true });
 
   // Habilitar CORS para o frontend (dev e produção)
   const allowedOrigins = [
-    process.env.FRONTEND_URL || 'http://localhost:3000',
+    ...(process.env.FRONTEND_URL || '').split(','),
     'http://localhost:3000', // desenvolvimento local
-  ].filter(Boolean);
+  ]
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
 
   app.enableCors({
-    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
       // Permite requests sem origin (mobile apps, Postman, etc)
       if (!origin) return callback(null, true);
-      
-      if (allowedOrigins.some(allowed => origin.startsWith(allowed.replace(/\/$/, '')))) {
+
+      let normalizedOrigin: string;
+      try {
+        normalizedOrigin = new URL(origin).origin;
+      } catch {
+        return callback(new Error('Invalid CORS origin'));
+      }
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
-      
+
       callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
@@ -41,4 +59,4 @@ async function bootstrap() {
 
   console.log(`🚀 Backend rodando na porta ${port}`);
 }
-bootstrap();
+void bootstrap();

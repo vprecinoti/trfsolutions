@@ -1,13 +1,31 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, Loader2, WifiOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 interface SaveStatusToastProps {
   saving: boolean;
   saveError: string | null;
   lastSaved: Date | null;
+  localSavedAt?: Date | null;
   onRetry?: () => void;
+}
+
+function subscribeToConnection(onStoreChange: () => void) {
+  window.addEventListener("online", onStoreChange);
+  window.addEventListener("offline", onStoreChange);
+  return () => {
+    window.removeEventListener("online", onStoreChange);
+    window.removeEventListener("offline", onStoreChange);
+  };
+}
+
+function getConnectionSnapshot() {
+  return navigator.onLine;
+}
+
+function getServerConnectionSnapshot() {
+  return true;
 }
 
 /**
@@ -21,22 +39,14 @@ export function SaveStatusToast({
   saving,
   saveError,
   lastSaved,
+  localSavedAt,
   onRetry,
 }: SaveStatusToastProps) {
-  const [isOnline, setIsOnline] = useState(true);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setIsOnline(navigator.onLine);
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
+  const isOnline = useSyncExternalStore(
+    subscribeToConnection,
+    getConnectionSnapshot,
+    getServerConnectionSnapshot,
+  );
 
   // Caso 1: Sem internet - alerta crítico persistente
   if (!isOnline) {
@@ -47,7 +57,7 @@ export function SaveStatusToast({
           <div>
             <p className="font-bold text-amber-900">Sem conexão com internet</p>
             <p className="text-sm text-amber-800 mt-1">
-              Seus dados estão sendo salvos localmente. Quando a conexão voltar, salvaremos no servidor automaticamente.
+              Seus dados estão protegidos neste dispositivo. Você pode fechar e reabrir o Safari; quando a conexão voltar, enviaremos a versão mais recente ao servidor.
             </p>
           </div>
         </div>
@@ -65,7 +75,7 @@ export function SaveStatusToast({
             <p className="font-bold text-red-900">Erro ao salvar</p>
             <p className="text-sm text-red-800 mt-1">{saveError}</p>
             <p className="text-xs text-red-700 mt-2">
-              Seus dados estão salvos localmente no navegador. Não feche esta aba.
+              Seus dados continuam protegidos neste dispositivo e podem ser recuperados.
             </p>
             {onRetry && (
               <button
@@ -93,18 +103,24 @@ export function SaveStatusToast({
 
   // Caso 4: Salvo recentemente
   if (lastSaved) {
-    const minutesAgo = Math.floor((Date.now() - lastSaved.getTime()) / 60000);
-    const timeText =
-      minutesAgo < 1
-        ? "agora"
-        : minutesAgo === 1
-          ? "há 1 min"
-          : `há ${minutesAgo} min`;
+    const timeText = lastSaved.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 
     return (
       <div className="fixed top-4 right-4 z-50 bg-green-50 border border-green-300 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2 opacity-90">
         <CheckCircle2 className="w-4 h-4 text-green-600" />
-        <span className="text-sm text-green-800">Salvo {timeText}</span>
+        <span className="text-sm text-green-800">Salvo às {timeText}</span>
+      </div>
+    );
+  }
+
+  if (localSavedAt) {
+    return (
+      <div className="fixed top-4 right-4 z-50 bg-slate-50 border border-slate-300 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2 opacity-90">
+        <CheckCircle2 className="w-4 h-4 text-slate-600" />
+        <span className="text-sm text-slate-800">Protegido neste dispositivo</span>
       </div>
     );
   }

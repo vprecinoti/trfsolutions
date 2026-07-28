@@ -19,6 +19,121 @@ export interface LocalBackup {
   syncedAt?: number; // quando o servidor confirmou o save
 }
 
+export interface DurableDraft extends LocalBackup {
+  clientSaveId: string;
+  serverVersion: number;
+  pendingSync: boolean;
+  syncedAt?: number;
+}
+
+const DURABLE_DB_NAME = "trf_formularios";
+const DURABLE_DB_VERSION = 1;
+const DURABLE_STORE = "drafts";
+
+function openDurableDb(): Promise<IDBDatabase | null> {
+  if (typeof window === "undefined" || !window.indexedDB) return Promise.resolve(null);
+
+  return new Promise((resolve) => {
+    const request = window.indexedDB.open(DURABLE_DB_NAME, DURABLE_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DURABLE_STORE)) {
+        db.createObjectStore(DURABLE_STORE, { keyPath: "formularioId" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+    request.onblocked = () => resolve(null);
+  });
+}
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T | null> {
+  return new Promise((resolve) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+}
+
+export async function getDurableDraft(formularioId: string): Promise<DurableDraft | null> {
+  const db = await openDurableDb();
+  if (!db) return null;
+  try {
+    const tx = db.transaction(DURABLE_STORE, "readonly");
+    return await requestResult<DurableDraft>(tx.objectStore(DURABLE_STORE).get(formularioId));
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * IndexedDB guarda o estado completo mais recente. Diferente do localStorage,
+ * comporta formulários grandes e continua disponível após fechar o navegador.
+ */
+export async function saveDurableDraft(
+  formularioId: string,
+  data: any,
+  serverVersion: number,
+  clientSaveId: string,
+): Promise<DurableDraft | null> {
+  const db = await openDurableDb();
+  if (!db) return null;
+  const timestamp = Date.now();
+  const draft: DurableDraft = {
+    formularioId,
+    timestamp,
+    isoTime: new Date(timestamp).toISOString(),
+    data,
+    serverVersion,
+    clientSaveId,
+    pendingSync: true,
+  };
+  try {
+    const tx = db.transaction(DURABLE_STORE, "readwrite");
+    await requestResult(tx.objectStore(DURABLE_STORE).put(draft));
+    return draft;
+  } finally {
+    db.close();
+  }
+}
+
+export async function markDurableDraftSynced(
+  formularioId: string,
+  clientSaveId: string,
+  serverVersion: number,
+): Promise<void> {
+  const db = await openDurableDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(DURABLE_STORE, "readwrite");
+    const store = tx.objectStore(DURABLE_STORE);
+    const current = await requestResult<DurableDraft>(store.get(formularioId));
+    if (!current) return;
+
+    // Se houve outra edição enquanto a requisição estava no ar, atualizamos
+    // apenas a versão-base; o rascunho mais novo continua na fila.
+    const isLatestRequest = current.clientSaveId === clientSaveId;
+    await requestResult(store.put({
+      ...current,
+      serverVersion,
+      pendingSync: !isLatestRequest,
+      syncedAt: isLatestRequest ? Date.now() : current.syncedAt,
+    }));
+  } finally {
+    db.close();
+  }
+}
+
+export async function discardDurableDraft(formularioId: string): Promise<void> {
+  const db = await openDurableDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(DURABLE_STORE, "readwrite");
+    await requestResult(tx.objectStore(DURABLE_STORE).delete(formularioId));
+  } finally {
+    db.close();
+  }
+}
+
 interface BackupIndex {
   ids: string[]; // chaves de backup ordenadas por mais recente primeiro
 }

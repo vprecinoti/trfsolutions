@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 
@@ -24,6 +28,7 @@ interface CreateLeadData {
 }
 
 interface UpdateLeadData {
+  feedback?: string;
   nome?: string;
   email?: string;
   telefone?: string;
@@ -39,7 +44,15 @@ interface UpdateLeadData {
   cep?: string;
   cidade?: string;
   estado?: string;
-  status?: 'NOVO' | 'FORMULARIO_PREENCHIDO' | 'PROPOSTA_ENVIADA' | 'PROPOSTA_ACEITA' | 'PAGAMENTO_PENDENTE' | 'ATIVO' | 'INATIVO' | 'CANCELADO';
+  status?:
+    | 'NOVO'
+    | 'FORMULARIO_PREENCHIDO'
+    | 'PROPOSTA_ENVIADA'
+    | 'PROPOSTA_ACEITA'
+    | 'PAGAMENTO_PENDENTE'
+    | 'ATIVO'
+    | 'INATIVO'
+    | 'CANCELADO';
   valorContrato?: number;
   formaPagamento?: string;
   statusContrato?: string;
@@ -53,7 +66,12 @@ export class LeadsService {
   ) {}
 
   // Criar novo lead
-  async create(userId: string, userName: string, userEmail: string, data: CreateLeadData) {
+  async create(
+    userId: string,
+    userName: string,
+    userEmail: string,
+    data: CreateLeadData,
+  ) {
     const lead = await this.prisma.lead.create({
       data: {
         ...data,
@@ -64,9 +82,11 @@ export class LeadsService {
 
     // Enviar email de boas-vindas (async, não bloqueia)
     if (lead.email) {
-      this.emailService.enviarBoasVindas(lead.email, lead.nome, undefined, userName, userEmail).catch((err) => {
-        console.error('Falha ao enviar email de boas-vindas:', err);
-      });
+      this.emailService
+        .enviarBoasVindas(lead.email, lead.nome, undefined, userName, userEmail)
+        .catch((err) => {
+          console.error('Falha ao enviar email de boas-vindas:', err);
+        });
     }
 
     return lead;
@@ -75,7 +95,7 @@ export class LeadsService {
   // Buscar todos os leads (Admin vê todos, usuário vê apenas os seus)
   async findAll(userId: string, userRole: string) {
     const isAdmin = userRole === 'ADMIN';
-    
+
     return this.prisma.lead.findMany({
       where: isAdmin ? {} : { userId },
       orderBy: {
@@ -85,6 +105,9 @@ export class LeadsService {
         formulario: {
           select: {
             id: true,
+            status: true,
+            progresso: true,
+            updatedAt: true,
             completedAt: true,
             createdAt: true,
           },
@@ -101,16 +124,86 @@ export class LeadsService {
     });
   }
 
+  async findPage(
+    userId: string,
+    userRole: string,
+    options: {
+      page: number;
+      pageSize: number;
+      search?: string;
+      status?: string;
+    },
+  ) {
+    const page = Math.max(1, options.page);
+    const pageSize = Math.min(100, Math.max(1, options.pageSize));
+    const search = options.search?.trim();
+    const where: any = {
+      ...(userRole === 'ADMIN' ? {} : { userId }),
+      ...(options.status && options.status !== 'TODOS'
+        ? { status: options.status }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { nome: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+              { telefone: { contains: search } },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.lead.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          telefone: true,
+          empresa: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+      }),
+      this.prisma.lead.count({ where }),
+    ]);
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    };
+  }
+
+  async findOptions(userId: string, userRole: string) {
+    return this.prisma.lead.findMany({
+      where: userRole === 'ADMIN' ? {} : { userId },
+      orderBy: { nome: 'asc' },
+      select: { id: true, nome: true, email: true },
+    });
+  }
+
   // Buscar lead por ID (Admin pode ver qualquer lead)
   async findOne(id: string, userId: string, userRole: string) {
     const isAdmin = userRole === 'ADMIN';
-    
+
     const lead = await this.prisma.lead.findFirst({
       where: isAdmin ? { id } : { id, userId },
       include: {
         formulario: {
           select: {
             id: true,
+            status: true,
+            progresso: true,
+            updatedAt: true,
             completedAt: true,
             createdAt: true,
           },
@@ -134,9 +227,14 @@ export class LeadsService {
   }
 
   // Atualizar status do lead (Admin pode atualizar qualquer lead)
-  async updateStatus(id: string, userId: string, userRole: string, status: string) {
+  async updateStatus(
+    id: string,
+    userId: string,
+    userRole: string,
+    status: string,
+  ) {
     const isAdmin = userRole === 'ADMIN';
-    
+
     // Verificar se o lead existe e se o usuário tem permissão
     const lead = await this.prisma.lead.findFirst({
       where: isAdmin ? { id } : { id, userId },
@@ -155,9 +253,14 @@ export class LeadsService {
   }
 
   // Atualizar lead (Admin pode atualizar qualquer lead)
-  async update(id: string, userId: string, userRole: string, data: UpdateLeadData) {
+  async update(
+    id: string,
+    userId: string,
+    userRole: string,
+    data: UpdateLeadData,
+  ) {
     const isAdmin = userRole === 'ADMIN';
-    
+
     // Verificar se o lead existe e se o usuário tem permissão
     const lead = await this.prisma.lead.findFirst({
       where: isAdmin ? { id } : { id, userId },
@@ -169,14 +272,19 @@ export class LeadsService {
 
     return this.prisma.lead.update({
       where: { id },
-      data,
+      data: {
+        ...data,
+        ...(data.feedback !== undefined
+          ? { feedbackUpdatedAt: new Date() }
+          : {}),
+      },
     });
   }
 
   // Deletar lead (Admin pode deletar qualquer lead)
   async remove(id: string, userId: string, userRole: string) {
     const isAdmin = userRole === 'ADMIN';
-    
+
     // Verificar se o lead existe e se o usuário tem permissão
     const lead = await this.prisma.lead.findFirst({
       where: isAdmin ? { id } : { id, userId },
@@ -191,4 +299,3 @@ export class LeadsService {
     });
   }
 }
-

@@ -25,10 +25,15 @@ export interface Lead {
   status: "NOVO" | "FORMULARIO_PREENCHIDO" | "PROPOSTA_ENVIADA" | "PROPOSTA_ACEITA" | "PAGAMENTO_PENDENTE" | "ATIVO" | "INATIVO" | "CANCELADO";
   scoreFinal?: number;
   resultadoJson?: any;
+  feedback?: string;
+  feedbackUpdatedAt?: string;
   createdAt: string;
   updatedAt: string;
   formulario?: {
     id: string;
+    status: "RASCUNHO" | "COMPLETO" | "ABANDONADO";
+    progresso: number;
+    updatedAt: string;
     completedAt?: string;
     createdAt?: string;
   };
@@ -41,6 +46,29 @@ export interface Lead {
 
 export async function getLeads(): Promise<Lead[]> {
   const response = await api.get<Lead[]>("/leads");
+  return response.data;
+}
+
+export interface LeadsPage {
+  items: Lead[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export async function getLeadsPage(params: {
+  page: number;
+  pageSize: number;
+  search?: string;
+  status?: string;
+}): Promise<LeadsPage> {
+  const response = await api.get<LeadsPage>("/leads", { params });
+  return response.data;
+}
+
+export async function getLeadOptions(): Promise<Array<Pick<Lead, "id" | "nome" | "email">>> {
+  const response = await api.get<Array<Pick<Lead, "id" | "nome" | "email">>>("/leads/options");
   return response.data;
 }
 
@@ -97,6 +125,7 @@ export async function updateLead(id: string, data: Partial<{
   valorContrato: number;
   formaPagamento: string;
   statusContrato: string;
+  feedback: string;
 }>): Promise<Lead> {
   const response = await api.put<Lead>(`/leads/${id}`, data);
   return response.data;

@@ -28,7 +28,12 @@ export class ReunioesService {
     private emailService: EmailService,
   ) {}
 
-  async create(userId: string, userName: string, userEmail: string, data: CreateReuniaoData) {
+  async create(
+    userId: string,
+    userName: string,
+    userEmail: string,
+    data: CreateReuniaoData,
+  ) {
     const reuniao = await this.prisma.reuniao.create({
       data: {
         titulo: data.titulo,
@@ -46,24 +51,41 @@ export class ReunioesService {
 
     // Enviar email de reunião agendada se tem cliente vinculado
     if (reuniao.lead?.email) {
-      this.emailService.enviarReuniaoAgendada(
-        reuniao.lead.email,
-        reuniao.lead.nome,
-        reuniao.dataHora,
-        userName,
-        userEmail,
-      ).catch((err) => {
-        console.error('Falha ao enviar email de reunião agendada:', err);
-      });
+      this.emailService
+        .enviarReuniaoAgendada(
+          reuniao.lead.email,
+          reuniao.lead.nome,
+          reuniao.dataHora,
+          userName,
+          userEmail,
+        )
+        .catch((err) => {
+          console.error('Falha ao enviar email de reunião agendada:', err);
+        });
     }
 
     return reuniao;
   }
 
-  async findAll(userId: string, userRole: string) {
+  async findAll(
+    userId: string,
+    userRole: string,
+    start?: string,
+    end?: string,
+  ) {
     const isAdmin = userRole === 'ADMIN';
     return this.prisma.reuniao.findMany({
-      where: isAdmin ? {} : { userId },
+      where: {
+        ...(isAdmin ? {} : { userId }),
+        ...(start || end
+          ? {
+              dataHora: {
+                ...(start ? { gte: new Date(start) } : {}),
+                ...(end ? { lte: new Date(end) } : {}),
+              },
+            }
+          : {}),
+      },
       orderBy: { dataHora: 'asc' },
       include: {
         lead: { select: { id: true, nome: true, email: true } },
@@ -85,7 +107,12 @@ export class ReunioesService {
     return reuniao;
   }
 
-  async update(id: string, userId: string, userRole: string, data: UpdateReuniaoData) {
+  async update(
+    id: string,
+    userId: string,
+    userRole: string,
+    data: UpdateReuniaoData,
+  ) {
     const isAdmin = userRole === 'ADMIN';
     const reuniao = await this.prisma.reuniao.findFirst({
       where: isAdmin ? { id } : { id, userId },
@@ -94,7 +121,9 @@ export class ReunioesService {
     if (!reuniao) throw new NotFoundException('Reunião não encontrada');
 
     const dataAnterior = reuniao.dataHora;
-    const mudouData = data.dataHora && new Date(data.dataHora).getTime() !== dataAnterior.getTime();
+    const mudouData =
+      data.dataHora &&
+      new Date(data.dataHora).getTime() !== dataAnterior.getTime();
 
     const atualizada = await this.prisma.reuniao.update({
       where: { id },
@@ -114,15 +143,17 @@ export class ReunioesService {
 
     // Enviar email de remarcação se a data mudou e tem cliente
     if (mudouData && atualizada.lead?.email) {
-      this.emailService.enviarReuniaoRemarcada(
-        atualizada.lead.email,
-        atualizada.lead.nome,
-        atualizada.titulo,
-        dataAnterior,
-        atualizada.dataHora,
-      ).catch((err) => {
-        console.error('Falha ao enviar email de reunião remarcada:', err);
-      });
+      this.emailService
+        .enviarReuniaoRemarcada(
+          atualizada.lead.email,
+          atualizada.lead.nome,
+          atualizada.titulo,
+          dataAnterior,
+          atualizada.dataHora,
+        )
+        .catch((err) => {
+          console.error('Falha ao enviar email de reunião remarcada:', err);
+        });
     }
 
     return atualizada;

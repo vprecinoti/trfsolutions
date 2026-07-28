@@ -6,8 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 // ============================================
@@ -16,52 +16,52 @@ datasource db {
 
 // Usuários do sistema (admin e usuários comuns)
 model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  passwordHash  String   @map("password_hash")
-  name          String
-  role          UserRole @default(BASIC)
-  active        Boolean  @default(true)
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
-  
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         UserRole @default(BASIC)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
   // Segurança: controle de tentativas de login
-  failedLoginAttempts  Int       @default(0) @map("failed_login_attempts")
-  lockedUntil          DateTime? @map("locked_until")
-  
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+
   // Segurança: versão do token para invalidar sessões antigas
-  tokenVersion         Int       @default(0) @map("token_version")
+  tokenVersion Int @default(0) @map("token_version")
 
   // Relacionamento: cada usuário tem seus próprios leads/clientes
-  leads         Lead[]
-  
+  leads Lead[]
+
   // Relacionamento: formulários em progresso (rascunhos)
-  formularios   Formulario[]
-  
+  formularios Formulario[]
+
   // Relacionamento: refresh tokens
   refreshTokens RefreshToken[]
-  
+
   // Relacionamento: logs de login
-  loginLogs     LoginLog[]
-  
+  loginLogs LoginLog[]
+
   // Relacionamento: reuniões/agenda
-  reunioes      Reuniao[]
+  reunioes Reuniao[]
 
   @@map("users")
 }
 
 // Refresh tokens para renovação segura de sessão
 model RefreshToken {
-  id          String   @id @default(uuid())
-  token       String   @unique
-  userId      String   @map("user_id")
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt   DateTime @map("expires_at")
-  createdAt   DateTime @default(now()) @map("created_at")
-  
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
   // Info do dispositivo/navegador (opcional)
-  userAgent   String?  @map("user_agent")
-  ipAddress   String?  @map("ip_address")
+  userAgent String? @map("user_agent")
+  ipAddress String? @map("ip_address")
 
   @@index([userId])
   @@index([token])
@@ -70,17 +70,17 @@ model RefreshToken {
 
 // Log de tentativas de login (sucesso e falha)
 model LoginLog {
-  id          String      @id @default(uuid())
-  email       String      // Email tentado (mesmo se não existir)
-  success     Boolean
-  ipAddress   String?     @map("ip_address")
-  userAgent   String?     @map("user_agent")
-  failReason  String?     @map("fail_reason") // "invalid_password", "user_not_found", "account_locked", etc
-  createdAt   DateTime    @default(now()) @map("created_at")
-  
+  id         String   @id @default(uuid())
+  email      String // Email tentado (mesmo se não existir)
+  success    Boolean
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  failReason String?  @map("fail_reason") // "invalid_password", "user_not_found", "account_locked", etc
+  createdAt  DateTime @default(now()) @map("created_at")
+
   // Relacionamento opcional (só se o usuário existir)
-  userId      String?     @map("user_id")
-  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([email])
   @@index([userId])
@@ -96,54 +96,56 @@ enum UserRole {
 
 // Leads/Clientes que preencheram o formulário
 model Lead {
-  id            String      @id @default(uuid())
-  nome          String
-  email         String
-  telefone      String?
-  empresa       String?
-  cpf           String?
-  rg            String?
-  genero        String?
-  estadoCivil   String?     @map("estado_civil")
-  profissao     String?
-  conjuge       String?
-  
+  id          String  @id @default(uuid())
+  nome        String
+  email       String
+  telefone    String?
+  empresa     String?
+  cpf         String?
+  rg          String?
+  genero      String?
+  estadoCivil String? @map("estado_civil")
+  profissao   String?
+  conjuge     String?
+
   // Endereço
-  endereco      String?
-  bairro        String?
-  cep           String?
-  cidade        String?
-  estado        String?
-  
+  endereco String?
+  bairro   String?
+  cep      String?
+  cidade   String?
+  estado   String?
+
   // Dados do contrato
-  valorContrato Float?      @map("valor_contrato")
-  formaPagamento String?    @map("forma_pagamento")
-  statusContrato String?    @map("status_contrato") // "pendente", "enviado", "assinado"
-  contratoEnviadoEm DateTime? @map("contrato_enviado_em")
+  valorContrato      Float?    @map("valor_contrato")
+  formaPagamento     String?   @map("forma_pagamento")
+  statusContrato     String?   @map("status_contrato") // "pendente", "enviado", "assinado"
+  contratoEnviadoEm  DateTime? @map("contrato_enviado_em")
   contratoAssinadoEm DateTime? @map("contrato_assinado_em")
-  
+
   // Data da reunião (opcional)
-  dataReuniao   DateTime?   @map("data_reuniao")
-  
-  status        LeadStatus  @default(NOVO)
-  scoreFinal    Float?      @map("score_final") // Media (0-100) calculada a partir dos pilares
-  pilarPontuacoes Json?     @map("pilar_pontuacoes") // Notas detalhadas por pilar do diagnostico
-  resultadoJson Json?       @map("resultado_json") // Armazena o resultado completo
-  createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @updatedAt @map("updated_at")
-  
+  dataReuniao DateTime? @map("data_reuniao")
+
+  status            LeadStatus @default(NOVO)
+  scoreFinal        Float?     @map("score_final") // Media (0-100) calculada a partir dos pilares
+  pilarPontuacoes   Json?      @map("pilar_pontuacoes") // Notas detalhadas por pilar do diagnostico
+  resultadoJson     Json?      @map("resultado_json") // Armazena o resultado completo
+  feedback          String?
+  feedbackUpdatedAt DateTime?  @map("feedback_updated_at")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
   // Relacionamento: cada lead pertence a um usuário (dono)
-  userId        String      @map("user_id")
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Relacionamento com respostas
-  responses     LeadResponse[]
-  
+  responses LeadResponse[]
+
   // Relacionamento inverso com formulário
-  formulario    Formulario?
-  
+  formulario Formulario?
+
   // Relacionamento com reuniões
-  reunioes      Reuniao[]
+  reunioes Reuniao[]
 
   @@index([userId]) // Index para buscar leads por usuário
   @@map("leads")
@@ -166,11 +168,11 @@ model LeadResponse {
   leadId        String   @map("lead_id")
   perguntaKey   String   @map("pergunta_key") // Chave da pergunta (ex: "faturamento_atual")
   respostaValor String   @map("resposta_valor") // Valor da resposta (pode ser JSON se necessário)
-  peso          Float?   // Peso usado no cálculo do score
+  peso          Float? // Peso usado no cálculo do score
   createdAt     DateTime @default(now()) @map("created_at")
-  
+
   // Relacionamento
-  lead          Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
   @@map("lead_responses")
@@ -182,36 +184,42 @@ model LeadResponse {
 
 // Formulário de objetivos financeiros (com auto-save)
 model Formulario {
-  id                  String           @id @default(uuid())
-  
+  id String @id @default(uuid())
+
+  // Controle de concorrencia e idempotencia do auto-save
+  version          Int       @default(0)
+  lastClientSaveId String?   @map("last_client_save_id")
+  contentHash      String?   @map("content_hash")
+  lastSavedAt      DateTime? @map("last_saved_at")
+
   // Dados do cliente sendo atendido
-  clienteNome         String?          @map("cliente_nome")
-  clienteEmail        String?          @map("cliente_email")
-  clienteTelefone     String?          @map("cliente_telefone")
-  
+  clienteNome     String? @map("cliente_nome")
+  clienteEmail    String? @map("cliente_email")
+  clienteTelefone String? @map("cliente_telefone")
+
   // Objetivos selecionados (array de IDs como JSON)
-  objetivosSelecionados Json?          @map("objetivos_selecionados")
-  
+  objetivosSelecionados Json? @map("objetivos_selecionados")
+
   // Respostas de cada objetivo (JSON com estrutura: { objetivoId: { perguntaIndex: resposta } })
-  respostas           Json?
-  
+  respostas Json?
+
   // Progresso
-  stepAtual           Int              @default(0) @map("step_atual")
-  status              FormularioStatus @default(RASCUNHO)
-  progresso           Int              @default(0) // Porcentagem de conclusão (0-100)
-  
+  stepAtual Int              @default(0) @map("step_atual")
+  status    FormularioStatus @default(RASCUNHO)
+  progresso Int              @default(0) // Porcentagem de conclusão (0-100)
+
   // Timestamps
-  createdAt           DateTime         @default(now()) @map("created_at")
-  updatedAt           DateTime         @updatedAt @map("updated_at")
-  completedAt         DateTime?        @map("completed_at")
-  
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  completedAt DateTime? @map("completed_at")
+
   // Relacionamento: usuário que criou o formulário
-  userId              String           @map("user_id")
-  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Relacionamento opcional: lead gerado após conclusão
-  leadId              String?          @unique @map("lead_id")
-  lead                Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  leadId String? @unique @map("lead_id")
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])
@@ -219,9 +227,9 @@ model Formulario {
 }
 
 enum FormularioStatus {
-  RASCUNHO    // Em progresso, não finalizado
-  COMPLETO    // Finalizado com sucesso
-  ABANDONADO  // Marcado como abandonado pelo usuário
+  RASCUNHO // Em progresso, não finalizado
+  COMPLETO // Finalizado com sucesso
+  ABANDONADO // Marcado como abandonado pelo usuário
 }
 
 // ============================================
@@ -230,29 +238,32 @@ enum FormularioStatus {
 // Cada save do auto-save cria um snapshot. Permite recuperar
 // qualquer versão anterior caso algo dê errado.
 model FormularioSnapshot {
-  id              String   @id @default(uuid())
-  formularioId    String   @map("formulario_id")
-  userId          String   @map("user_id")
-  
+  id           String @id @default(uuid())
+  formularioId String @map("formulario_id")
+  userId       String @map("user_id")
+
   // Snapshot completo do estado do formulário (JSON com todos os dados)
-  payload         Json
-  
+  payload Json
+
   // Metadata
-  stepAtual       Int      @default(0) @map("step_atual")
-  progresso       Int      @default(0)
-  source          String   @default("auto-save") // "auto-save", "beacon", "manual", "complete"
-  
+  stepAtual   Int     @default(0) @map("step_atual")
+  progresso   Int     @default(0)
+  source      String  @default("auto-save") // "auto-save", "beacon", "manual", "complete"
+  version     Int     @default(0)
+  contentHash String? @map("content_hash")
+
   // Cliente que estava sendo atendido (para facilitar busca)
-  clienteNome     String?  @map("cliente_nome")
-  clienteEmail    String?  @map("cliente_email")
-  
+  clienteNome  String? @map("cliente_nome")
+  clienteEmail String? @map("cliente_email")
+
   // Info do dispositivo
-  userAgent       String?  @map("user_agent")
-  ipAddress       String?  @map("ip_address")
-  
-  createdAt       DateTime @default(now()) @map("created_at")
+  userAgent String? @map("user_agent")
+  ipAddress String? @map("ip_address")
+
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([formularioId])
+  @@index([formularioId, version])
   @@index([userId])
   @@index([createdAt])
   @@map("formulario_snapshots")
@@ -264,28 +275,28 @@ model FormularioSnapshot {
 // Registra erros de auto-save (ou outros) com o payload que tentou salvar
 // Permite recuperar dados de tentativas falhadas
 model ErrorLog {
-  id              String   @id @default(uuid())
-  userId          String?  @map("user_id")
-  formularioId    String?  @map("formulario_id")
-  
+  id           String  @id @default(uuid())
+  userId       String? @map("user_id")
+  formularioId String? @map("formulario_id")
+
   // Tipo de erro
-  errorType       String   @map("error_type") // "auto-save-failed", "network-error", "auth-error", etc
-  errorMessage    String   @map("error_message")
-  errorStack      String?  @map("error_stack")
-  
+  errorType    String  @map("error_type") // "auto-save-failed", "network-error", "auth-error", etc
+  errorMessage String  @map("error_message")
+  errorStack   String? @map("error_stack")
+
   // Payload que tentava salvar quando falhou (CRÍTICO para recuperação)
-  payload         Json?
-  
+  payload Json?
+
   // Contexto adicional
-  url             String?
-  userAgent       String?  @map("user_agent")
-  ipAddress       String?  @map("ip_address")
-  
+  url       String?
+  userAgent String? @map("user_agent")
+  ipAddress String? @map("ip_address")
+
   // Resolvido? (admin marca quando resolve)
-  resolved        Boolean  @default(false)
-  resolvedAt      DateTime? @map("resolved_at")
-  
-  createdAt       DateTime @default(now()) @map("created_at")
+  resolved   Boolean   @default(false)
+  resolvedAt DateTime? @map("resolved_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([userId])
   @@index([formularioId])
@@ -300,24 +311,24 @@ model ErrorLog {
 // ============================================
 
 model Reuniao {
-  id            String        @id @default(uuid())
-  titulo        String
-  descricao     String?
-  dataHora      DateTime      @map("data_hora")
-  duracao       Int           @default(60) // duração em minutos
-  tipo          TipoReuniao   @default(CONSULTORIA)
-  status        StatusReuniao @default(AGENDADA)
-  
+  id        String        @id @default(uuid())
+  titulo    String
+  descricao String?
+  dataHora  DateTime      @map("data_hora")
+  duracao   Int           @default(60) // duração em minutos
+  tipo      TipoReuniao   @default(CONSULTORIA)
+  status    StatusReuniao @default(AGENDADA)
+
   // Relacionamento com lead/cliente
-  leadId        String?       @map("lead_id")
-  lead          Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  
+  leadId String? @map("lead_id")
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
   // Relacionamento com usuário (dono da agenda)
-  userId        String        @map("user_id")
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([leadId])

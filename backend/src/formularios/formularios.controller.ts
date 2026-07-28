@@ -14,7 +14,11 @@ import {
 import type { Request } from 'express';
 import { FormulariosService } from './formularios.service';
 import { CreateFormularioDto } from './dto/create-formulario.dto';
-import { UpdateFormularioDto, FormularioStatus, CompleteFormularioDto } from './dto/update-formulario.dto';
+import {
+  UpdateFormularioDto,
+  FormularioStatus,
+  CompleteFormularioDto,
+} from './dto/update-formulario.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { CurrentUserData } from '../auth/decorators/current-user.decorator';
@@ -30,7 +34,7 @@ export class FormulariosController {
     @CurrentUser() user: CurrentUserData,
     @Body() createDto: CreateFormularioDto,
   ) {
-    return this.formulariosService.create(user.id, createDto);
+    return this.formulariosService.create(user.id, user.role, createDto);
   }
 
   // GET /formularios - Listar formulários do usuário
@@ -50,11 +54,8 @@ export class FormulariosController {
 
   // GET /formularios/:id - Buscar formulário
   @Get(':id')
-  findOne(
-    @CurrentUser() user: CurrentUserData,
-    @Param('id') id: string,
-  ) {
-    return this.formulariosService.findOne(id, user.id);
+  findOne(@CurrentUser() user: CurrentUserData, @Param('id') id: string) {
+    return this.formulariosService.findOne(id, user.id, user.role);
   }
 
   // PUT /formularios/:id - Atualizar formulário (auto-save)
@@ -71,7 +72,7 @@ export class FormulariosController {
       req.socket?.remoteAddress;
     const source = (req.headers['x-save-source'] as string) || 'auto-save';
 
-    return this.formulariosService.update(id, user.id, updateDto, {
+    return this.formulariosService.update(id, user.id, user.role, updateDto, {
       source,
       userAgent,
       ipAddress,
@@ -94,7 +95,7 @@ export class FormulariosController {
       req.socket?.remoteAddress;
 
     try {
-      await this.formulariosService.update(id, user.id, updateDto, {
+      await this.formulariosService.update(id, user.id, user.role, updateDto, {
         source: 'beacon',
         userAgent,
         ipAddress,
@@ -107,10 +108,7 @@ export class FormulariosController {
 
   // GET /formularios/:id/snapshots - Listar snapshots de um formulário
   @Get(':id/snapshots')
-  getSnapshots(
-    @CurrentUser() user: CurrentUserData,
-    @Param('id') id: string,
-  ) {
+  getSnapshots(@CurrentUser() user: CurrentUserData, @Param('id') id: string) {
     return this.formulariosService.getSnapshots(id, user.id);
   }
 
@@ -144,10 +142,7 @@ export class FormulariosController {
 
   // DELETE /formularios/:id - Excluir formulário
   @Delete(':id')
-  remove(
-    @CurrentUser() user: CurrentUserData,
-    @Param('id') id: string,
-  ) {
+  remove(@CurrentUser() user: CurrentUserData, @Param('id') id: string) {
     return this.formulariosService.remove(id, user.id);
   }
 }

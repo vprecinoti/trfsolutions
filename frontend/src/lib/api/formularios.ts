@@ -14,6 +14,8 @@ export interface Formulario {
   updatedAt: string;
   completedAt?: string;
   leadId?: string;
+  version: number;
+  lastSavedAt?: string;
   lead?: {
     id: string;
     nome: string;
@@ -28,6 +30,7 @@ export interface FormularioStats {
 }
 
 export interface CreateFormularioDto {
+  leadId?: string;
   clienteNome?: string;
   clienteEmail?: string;
   clienteTelefone?: string;
@@ -39,6 +42,8 @@ export interface CreateFormularioDto {
 
 export interface UpdateFormularioDto extends CreateFormularioDto {
   status?: "RASCUNHO" | "COMPLETO" | "ABANDONADO";
+  expectedVersion?: number;
+  clientSaveId?: string;
 }
 
 // Criar novo formulário
@@ -61,8 +66,14 @@ export async function getFormulario(id: string): Promise<Formulario> {
 }
 
 // Atualizar formulário (auto-save)
-export async function updateFormulario(id: string, data: UpdateFormularioDto): Promise<Formulario> {
-  const response = await api.put<Formulario>(`/formularios/${id}`, data);
+export async function updateFormulario(
+  id: string,
+  data: UpdateFormularioDto,
+  source: "auto-save" | "manual" | "step" | "recovery" | "beacon" = "auto-save",
+): Promise<Formulario> {
+  const response = await api.put<Formulario>(`/formularios/${id}`, data, {
+    headers: { "X-Save-Source": source },
+  });
   return response.data;
 }
 
@@ -96,4 +107,3 @@ export async function getFormularioStats(): Promise<FormularioStats> {
   const response = await api.get<FormularioStats>("/formularios/stats");
   return response.data;
 }
-

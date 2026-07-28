@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense, useMemo } from "react";
+import { useState, useEffect, useCallback, Suspense, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, X, Save, Loader2, Calendar, DollarSign, Briefcase, ChevronDown, ChevronRight, User, Building2, Laptop, Stethoscope, StickyNote, Target, Landmark, Shield, Palmtree, PieChart, Home, Car, Plane, Users, CreditCard, Sparkles, Plus, TrendingUp, TrendingDown, Trash2, Tag, Wallet, Heart, Baby, Dog, UserPlus, Banknote, Receipt, ShoppingCart, Pencil, FileText, ScrollText, Map, Zap, Download } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -21,6 +21,10 @@ import {
   getPendingBackup,
   clearPendingBackup,
   migratePendingBackup,
+  getDurableDraft,
+  saveDurableDraft,
+  markDurableDraftSynced,
+  discardDurableDraft,
   type LocalBackup,
 } from "@/lib/formularioBackup";
 import { getLead } from "@/lib/api/leads";
@@ -552,8 +556,18 @@ function FormularioNovoContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [localSavedAt, setLocalSavedAt] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<LocalBackup | null>(null);
+  const [recoveryChecked, setRecoveryChecked] = useState(false);
+  const [multiTabWarning, setMultiTabWarning] = useState(false);
+  const serverVersionRef = useRef(0);
+  const serverUpdatedAtRef = useRef(0);
+  const saveInFlightRef = useRef(false);
+  const saveQueuedRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const latestLocalRef = useRef<{ serialized: string; payload: any; clientSaveId: string } | null>(null);
+  const recoveryApprovedRef = useRef(false);
   const [step, setStep] = useState(0); // 0 = seleção de objetivos
   const [objetivosSelecionados, setObjetivosSelecionados] = useState<string[]>([]);
   const [respostas, setRespostas] = useState<Record<string, Record<number, string>>>({});
@@ -928,8 +942,6 @@ function FormularioNovoContent() {
   const [contratoComDesconto, setContratoComDesconto] = useState(false);
   const [cupom, setCupom] = useState("");
   const [cupomAplicado, setCupomAplicado] = useState<number | null>(null); // Valor do cupom aplicado
-  const [emailContrato, setEmailContrato] = useState("");
-  const [enviandoContrato, setEnviandoContrato] = useState(false);
   const [planoAcompanhamento, setPlanoAcompanhamento] = useState<"standard" | "premium" | "infinity" | "nenhum">("premium");
   const [showContratoModal, setShowContratoModal] = useState(false);
   const [cupomDesconto, setCupomDesconto] = useState("");
@@ -973,7 +985,7 @@ function FormularioNovoContent() {
         console.warn("Não foi possível carregar o cliente para pré-preencher:", leadErr);
       }
 
-      const novo = await createFormulario(prefill);
+      const novo = await createFormulario({ ...prefill, leadId: clienteId });
       setFormularioId(novo.id);
 
       // Migra qualquer backup pendente (dados digitados antes do formulário existir)
@@ -1002,6 +1014,8 @@ function FormularioNovoContent() {
   const loadFormulario = async () => {
     try {
       const data = await getFormulario(formularioId!);
+      serverVersionRef.current = data.version || 0;
+      serverUpdatedAtRef.current = new Date(data.updatedAt).getTime();
       setObjetivosSelecionados((data.objetivosSelecionados as string[]) || []);
       setStep(data.stepAtual);
       setDadosCliente({
@@ -1174,82 +1188,217 @@ function FormularioNovoContent() {
     };
   }, [objetivosSelecionados, respostas, step, dadosCliente, situacaoProfissional, patrimonio, pilarPatrimonial, imoveis, automoveis, aplicacoesFinanceiras, dividas, outrosBens, infoFamiliar, conjuge, filhos, pets, protecaoFinanceira, aposentadoria, pilarOtimizacao, rendas, gastosFixos, gastosVariaveis, cartoesCredito, habitosConsumo, outrasInfoOrcamento, investimentosMensais, protecaoDetalhada, taxaRentabilidade, notas, recomendacoes]);
 
-  // Auto-save - salva TODOS os dados do formulário
-  // CAMADA 1: localStorage (sempre, antes de qualquer rede)
-  // CAMADA 2: backend PUT (com retry exponencial)
-  // CAMADA 3: error log no servidor se tudo falhar
-  const autoSave = useCallback(async (retryCount = 0) => {
+  const persistLocally = useCallback(async () => {
     const payload = buildPayload();
-
-    // REDE DE SEGURANÇA: se o formularioId ainda não existe (ex: criação
-    // do formulário no backend está em curso, ou o usuário chegou aqui
-    // por uma rota antiga), grava um backup PENDENTE no localStorage.
-    // Depois que o formularioId aparecer, `migratePendingBackup` transfere
-    // esses dados para o formulário definitivo.
     if (!formularioId) {
       savePendingBackup(payload, clienteIdFromUrl || undefined);
+      setLocalSavedAt(new Date());
+      return null;
+    }
+
+    const serialized = JSON.stringify(payload);
+    if (latestLocalRef.current?.serialized === serialized) return latestLocalRef.current;
+
+    const clientSaveId = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const local = { serialized, payload, clientSaveId };
+    latestLocalRef.current = local;
+    dirtyRef.current = true;
+
+    // localStorage é síncrono e protege até durante um fechamento abrupto.
+    saveLocalBackup(formularioId, payload);
+    setLocalSavedAt(new Date());
+
+    // IndexedDB aceita formulários grandes e mantém a fila depois de fechar o Safari.
+    await saveDurableDraft(formularioId, payload, serverVersionRef.current, clientSaveId);
+    return local;
+  }, [buildPayload, formularioId, clienteIdFromUrl]);
+
+  // Salva a versão mais nova, serializando requisições para impedir respostas fora de ordem.
+  const autoSave = useCallback(async (
+    _retryCount = 0,
+    source: "auto-save" | "manual" | "step" | "recovery" = "auto-save",
+  ) => {
+    const local = await persistLocally();
+    if (!formularioId || !local) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setSaveError(null);
+      return;
+    }
+    if (saveInFlightRef.current) {
+      saveQueuedRef.current = true;
       return;
     }
 
-    // CAMADA 1: SEMPRE salvar localmente PRIMEIRO (síncrono, sem rede)
-    // Isso garante que mesmo se o backend cair, os dados ficam no navegador
-    saveLocalBackup(formularioId, payload);
+    saveInFlightRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+    let finalError: any = null;
 
     try {
-      setSaving(true);
-      if (retryCount === 0) setSaveError(null);
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const updated = await updateFormulario(formularioId, {
+            ...local.payload,
+            expectedVersion: serverVersionRef.current,
+            clientSaveId: local.clientSaveId,
+          }, source);
 
-      // CAMADA 2: Enviar para o backend
-      await updateFormulario(formularioId, payload);
+          serverVersionRef.current = updated.version;
+          serverUpdatedAtRef.current = new Date(updated.updatedAt).getTime();
+          await markDurableDraftSynced(formularioId, local.clientSaveId, updated.version);
+          markBackupSynced(formularioId);
+          if (latestLocalRef.current?.clientSaveId === local.clientSaveId) {
+            dirtyRef.current = false;
+          } else {
+            saveQueuedRef.current = true;
+          }
+          setLastSaved(new Date());
+          setSaveError(null);
+          recoveryApprovedRef.current = false;
+          finalError = null;
+          break;
+        } catch (err: any) {
+          finalError = err;
+          const newerVersion = err?.response?.data?.currentVersion;
+          if (
+            err?.response?.status === 409 &&
+            recoveryApprovedRef.current &&
+            Number.isInteger(newerVersion)
+          ) {
+            serverVersionRef.current = newerVersion;
+            continue;
+          }
+          if (err?.response?.status === 409 || attempt === 3 || !navigator.onLine) break;
+          await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempt) * 1000));
+        }
+      }
 
-      setLastSaved(new Date());
-      setSaveError(null);
-      markBackupSynced(formularioId);
-    } catch (err: any) {
-      console.error("Erro ao salvar (tentativa " + (retryCount + 1) + "):", err);
-
-      // Retry com exponential backoff (até 3 tentativas)
-      if (retryCount < 3) {
-        const delay = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s
-        setTimeout(() => autoSave(retryCount + 1), delay);
-      } else {
-        // Esgotaram as tentativas - mostrar erro visível e logar no servidor
-        const errorMessage = err?.response?.data?.message || err?.message || "Erro ao salvar automaticamente";
+      if (finalError) {
+        const conflict = finalError?.response?.status === 409;
+        const conflictVersion = finalError?.response?.data?.currentVersion;
+        if (conflict && Number.isInteger(conflictVersion)) {
+          serverVersionRef.current = conflictVersion;
+        }
+        const errorMessage = conflict
+          ? "Há uma versão mais nova deste formulário em outra aba. Seus dados locais foram preservados para recuperação."
+          : finalError?.response?.data?.message || finalError?.message || "Erro ao salvar automaticamente";
         setSaveError(errorMessage);
+        const durable = await getDurableDraft(formularioId);
+        if (conflict && durable) setPendingBackup(durable);
 
-        // CAMADA 3: Log de erro no servidor (best-effort, pode falhar também)
-        // Inclui o payload completo - se tudo falhar, admin recupera daqui
         logFrontendError({
           formularioId,
-          errorType: "auto-save-failed",
+          errorType: conflict ? "save-version-conflict" : "auto-save-failed",
           errorMessage,
-          errorStack: err?.stack,
-          payload,
+          errorStack: finalError?.stack,
+          // Não envia respostas financeiras ou dados pessoais para o log.
+          payload: {
+            source,
+            clientSaveId: local.clientSaveId,
+            expectedVersion: serverVersionRef.current,
+            online: navigator.onLine,
+            sizeBytes: local.serialized.length,
+          },
           url: typeof window !== "undefined" ? window.location.href : undefined,
-        }).catch(() => {
-          // Se até o log falhar, os dados ainda estão no localStorage
-        });
+        }).catch(() => undefined);
       }
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
+      if (saveQueuedRef.current) {
+        saveQueuedRef.current = false;
+        window.setTimeout(() => autoSave(0, "auto-save"), 0);
+      }
     }
-  }, [formularioId, buildPayload, clienteIdFromUrl]);
+  }, [formularioId, persistLocally]);
 
-  // Auto-save com debounce
-  // Nota: rodamos mesmo sem formularioId — nesse caso o autoSave grava
-  // um backup pendente local (rede de segurança extra).
+  // Cópia local quase imediata; não depende da internet nem espera o usuário parar de digitar.
   useEffect(() => {
-    if (loading) return;
-    
-    const timer = setTimeout(() => {
-      autoSave();
-    }, 2000); // Salva 2s após última alteração
-    
-    return () => clearTimeout(timer);
-  }, [objetivosSelecionados, respostas, step, dadosCliente, situacaoProfissional, patrimonio, pilarPatrimonial, imoveis, automoveis, aplicacoesFinanceiras, dividas, outrosBens, infoFamiliar, conjuge, filhos, pets, protecaoFinanceira, aposentadoria, pilarOtimizacao, rendas, gastosFixos, gastosVariaveis, cartoesCredito, habitosConsumo, outrasInfoOrcamento, investimentosMensais, protecaoDetalhada, taxaRentabilidade, notas, recomendacoes, autoSave, formularioId, loading]);
+    if (loading || !recoveryChecked || pendingBackup) return;
+    const timer = window.setTimeout(() => { void persistLocally(); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [persistLocally, loading, recoveryChecked, pendingBackup]);
 
-  // BACKUP CAMADA 2: Beacon API - garante save ao fechar/navegar para fora da página
-  // sendBeacon é especial: o navegador ENVIA mesmo durante o unload da página
+  // Sincronização em nuvem após uma pequena pausa.
+  useEffect(() => {
+    if (loading || !recoveryChecked || pendingBackup) return;
+    const timer = window.setTimeout(() => { void autoSave(0, "auto-save"); }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [autoSave, loading, recoveryChecked, pendingBackup]);
+
+  // Em reuniões longas com digitação contínua, nunca passa de 15 s sem tentar a nuvem.
+  useEffect(() => {
+    if (loading || !recoveryChecked || pendingBackup) return;
+    const timer = window.setInterval(() => {
+      if (dirtyRef.current) void autoSave(0, "auto-save");
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [autoSave, loading, recoveryChecked, pendingBackup]);
+
+  // Assim que a conexão volta, drena a versão mais recente da fila local.
+  useEffect(() => {
+    const handleOnline = () => { if (dirtyRef.current) void autoSave(0, "recovery"); };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [autoSave]);
+
+  const previousStepRef = useRef(step);
+  useEffect(() => {
+    if (loading || !recoveryChecked || pendingBackup || previousStepRef.current === step) return;
+    previousStepRef.current = step;
+    const timer = window.setTimeout(() => { void autoSave(0, "step"); }, 500);
+    return () => window.clearTimeout(timer);
+  }, [step, loading, recoveryChecked, pendingBackup, autoSave]);
+
+  // Alerta antes que duas abas editem o mesmo formulário silenciosamente.
+  useEffect(() => {
+    if (!formularioId || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(`trf-formulario-${formularioId}`);
+    const tabId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    channel.onmessage = (event) => {
+      if (event.data?.tabId === tabId) return;
+      if (event.data?.type === "hello") {
+        channel.postMessage({ type: "active", tabId });
+      } else if (event.data?.type === "active") {
+        setMultiTabWarning(true);
+      }
+    };
+    channel.postMessage({ type: "hello", tabId });
+    return () => channel.close();
+  }, [formularioId]);
+
+  const syncBeforeCriticalAction = useCallback(async (overrides?: Record<string, unknown>) => {
+    if (!formularioId) throw new Error("ID do formulário não encontrado");
+    const local = await persistLocally();
+    if (!local) throw new Error("Não foi possível preparar a cópia local");
+    const payload = { ...local.payload, ...overrides };
+    const clientSaveId = overrides
+      ? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-manual`)
+      : local.clientSaveId;
+    if (overrides) {
+      saveLocalBackup(formularioId, payload);
+      await saveDurableDraft(formularioId, payload, serverVersionRef.current, clientSaveId);
+    }
+    while (saveInFlightRef.current) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const updated = await updateFormulario(formularioId, {
+      ...payload,
+      expectedVersion: serverVersionRef.current,
+      clientSaveId,
+    }, "manual");
+    serverVersionRef.current = updated.version;
+    await markDurableDraftSynced(formularioId, clientSaveId, updated.version);
+    markBackupSynced(formularioId);
+    dirtyRef.current = false;
+    setLastSaved(new Date());
+    return updated;
+  }, [formularioId, persistLocally]);
+
+  // Fechamento abrupto: grava de forma síncrona no dispositivo. A fila IndexedDB,
+  // já atualizada durante a digitação, será enviada ao reabrir ou ao voltar a internet.
   useEffect(() => {
     if (loading) return;
 
@@ -1267,26 +1416,6 @@ function FormularioNovoContent() {
         // SEMPRE salvar localmente antes de tentar beacon
         saveLocalBackup(formularioId, payload);
 
-        const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
-        if (!token) return;
-
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-        const url = `${apiUrl}/formularios/${formularioId}/beacon`;
-
-        // Authorization no header não é suportado pelo sendBeacon padrão,
-        // então usamos um Blob com type especial + token via query string seria inseguro.
-        // Alternativa: usar fetch com keepalive (suportado em todos navegadores modernos)
-        fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-          keepalive: true, // <- chave: permite request continuar durante unload
-        }).catch(() => {
-          // Falhou? Sem problema, está salvo localmente
-        });
       } catch {
         // Nunca quebrar o unload
       }
@@ -1301,21 +1430,32 @@ function FormularioNovoContent() {
     };
   }, [formularioId, loading, buildPayload, clienteIdFromUrl]);
 
-  // BACKUP CAMADA 3: Detectar backup local não sincronizado ao abrir formulário
-  // Se o usuário fechou a aba antes do save terminar, ainda temos os dados no localStorage
+  // Detectar a cópia local mais nova (IndexedDB primeiro, localStorage como fallback).
   useEffect(() => {
-    if (!formularioId || loading) return;
-
-    const unsynced = getUnsyncedBackup(formularioId);
-    if (unsynced) {
-      // Só oferecer recuperação se o backup tem dados úteis
-      const hasData =
-        unsynced.data?.respostas?.objetivos &&
-        Object.keys(unsynced.data.respostas.objetivos).length > 0;
-      if (hasData) {
-        setPendingBackup(unsynced);
-      }
+    if (loading) return;
+    if (!formularioId) {
+      setRecoveryChecked(true);
+      return;
     }
+
+    let cancelled = false;
+    void (async () => {
+      const durable = await getDurableDraft(formularioId);
+      const legacy = getUnsyncedBackup(formularioId);
+      const candidate = durable?.pendingSync ? durable : legacy;
+      if (!candidate || cancelled) {
+        if (!cancelled) setRecoveryChecked(true);
+        return;
+      }
+
+      const hasUsefulData = candidate.data?.respostas &&
+        Object.keys(candidate.data.respostas).length > 0;
+      const isNewerThanServer = candidate.timestamp > serverUpdatedAtRef.current;
+      if (hasUsefulData && isNewerThanServer) setPendingBackup(candidate);
+      setRecoveryChecked(true);
+    })();
+
+    return () => { cancelled = true; };
   }, [formularioId, loading]);
 
   // Recuperar backup local: aplicar os dados do localStorage ao state atual
@@ -1362,12 +1502,18 @@ function FormularioNovoContent() {
     if (dados.notas) setNotas(dados.notas);
     if (dados.recomendacoes) setRecomendacoes(dados.recomendacoes);
 
+    dirtyRef.current = true;
+    recoveryApprovedRef.current = true;
     setPendingBackup(null);
   }, [pendingBackup]);
 
   const discardBackup = useCallback(() => {
+    if (formularioId) {
+      clearBackupsForForm(formularioId);
+      void discardDurableDraft(formularioId);
+    }
     setPendingBackup(null);
-  }, []);
+  }, [formularioId]);
 
 
   // Toggle seleção de objetivo
@@ -1781,12 +1927,8 @@ function FormularioNovoContent() {
     try {
       setSaving(true);
       
-      // Primeiro salva os dados do cliente
-      await updateFormulario(formularioId, {
-        clienteNome: dadosCliente.nome,
-        clienteEmail: dadosCliente.email,
-        clienteTelefone: dadosCliente.telefone || undefined,
-      });
+      // Confirma o estado completo mais recente antes da finalização.
+      await syncBeforeCriticalAction();
       
       // Depois completa - inclui scoreFinal e pilarPontuacoes
       await completeFormulario(formularioId, {
@@ -1797,9 +1939,6 @@ function FormularioNovoContent() {
           pilares: resultadoGeral.pilares,
         },
       });
-
-      // Limpar backups locais após salvar com sucesso
-      clearBackupsForForm(formularioId);
 
       alert("Formulário finalizado com sucesso! Cliente adicionado à sua lista.");
       router.push("/dashboard/clientes");
@@ -1887,8 +2026,14 @@ function FormularioNovoContent() {
     }
 
     try {
-      // Primeiro salva os dados do cliente
-      await updateFormulario(formularioId, {
+      setDadosCliente({
+        nome: dadosContrato.nomeCompleto,
+        email: dadosContrato.email,
+        telefone: dadosContrato.celular || "",
+      });
+      // Garante o payload completo antes de criar o contrato/cliente.
+      // O save inteligente seguinte também registra qualquer alteração feita no modal.
+      await syncBeforeCriticalAction({
         clienteNome: dadosContrato.nomeCompleto,
         clienteEmail: dadosContrato.email,
         clienteTelefone: dadosContrato.celular || undefined,
@@ -1970,46 +2115,6 @@ function FormularioNovoContent() {
     }
   };
 
-  const enviarContrato = async () => {
-    if (!emailContrato) {
-      alert("Preencha o email para envio do contrato");
-      return;
-    }
-
-    if (!formularioId) {
-      alert("Erro: ID do formulário não encontrado");
-      return;
-    }
-
-    try {
-      setEnviandoContrato(true);
-      
-      // Simular envio de email (depois será implementado com API real)
-      await new Promise(resolve => setTimeout(resolve, 1500)); // Simula delay de envio
-      
-      // Completar formulário - isso já cria o lead/cliente automaticamente
-      await completeFormulario(formularioId, {
-        scoreFinal: resultadoGeral.media,
-        pilarPontuacoes: {
-          media: resultadoGeral.media,
-          faixa: resultadoGeral.faixa,
-          pilares: resultadoGeral.pilares,
-        },
-      });
-      
-      // Mostrar mensagem de sucesso
-      alert(`✅ Contrato enviado com sucesso para ${emailContrato}\n\nCliente cadastrado na aba de Clientes!`);
-      
-      // Redirecionar para a página de clientes
-      router.push("/dashboard/clientes");
-    } catch (err) {
-      console.error("Erro ao enviar contrato:", err);
-      alert("Erro ao enviar contrato. Tente novamente.");
-    } finally {
-      setEnviandoContrato(false);
-    }
-  };
-
   // Loading
   if (loading) {
     return (
@@ -2030,8 +2135,16 @@ function FormularioNovoContent() {
         saving={saving}
         saveError={saveError}
         lastSaved={lastSaved}
+        localSavedAt={localSavedAt}
         onRetry={() => autoSave(0)}
       />
+
+      {multiTabWarning && (
+        <div className="fixed top-20 right-4 z-50 max-w-sm rounded-lg border-2 border-amber-500 bg-amber-50 p-4 text-sm text-amber-900 shadow-2xl">
+          <p className="font-bold">Formulário aberto em outra aba</p>
+          <p className="mt-1">Continue em apenas uma aba para evitar versões diferentes. Nenhum dado será sobrescrito sem aviso.</p>
+        </div>
+      )}
 
       {/* Modal de recuperação de backup local (aparece se houver dados não sincronizados) */}
       {pendingBackup && (
@@ -2101,6 +2214,16 @@ function FormularioNovoContent() {
                 <Save className="w-4 h-4" />
                 <span className="hidden sm:inline">Salvo</span>
               </div>
+            ) : localSavedAt ? (
+              <button
+                type="button"
+                onClick={() => void autoSave(0, "manual")}
+                className="flex items-center gap-2 text-sm text-slate-300 hover:text-white transition-colors"
+                title="Salvar agora"
+              >
+                <Save className="w-4 h-4" />
+                <span className="hidden sm:inline">Salvar agora</span>
+              </button>
             ) : null}
 
             {/* Progress bar pequena */}
@@ -5176,7 +5299,6 @@ function FormularioNovoContent() {
                 </button>
                 <button
                   onClick={() => {
-                    setEmailContrato(dadosCliente.email || "");
                     setShowProposta(true);
                   }}
                   className="px-6 py-2.5 rounded-xl bg-[#3A8DFF] hover:bg-[#3A8DFF]/80 text-white font-semibold transition-colors flex items-center gap-2"
@@ -5488,7 +5610,6 @@ function FormularioNovoContent() {
               <button
                 onClick={() => {
                   setShowRecomendacaoModal(false);
-                  setEmailContrato(dadosCliente.email || "");
                   setShowProposta(true);
                 }}
                 className="px-8 py-3 rounded-xl bg-[#3A8DFF] hover:bg-[#3A8DFF] transition-colors flex items-center gap-2 font-medium"

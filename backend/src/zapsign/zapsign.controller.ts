@@ -7,10 +7,13 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Headers,
 } from '@nestjs/common';
 import { ZapsignService } from './zapsign.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { CurrentUserData } from '../auth/decorators/current-user.decorator';
 
 @Controller('zapsign')
 export class ZapsignController {
@@ -22,16 +25,24 @@ export class ZapsignController {
    */
   @Post('send')
   @UseGuards(JwtAuthGuard)
-  async sendDocument(@Body() dto: {
-    leadId: string;
-    signerName: string;
-    signerEmail: string;
-    signerPhone?: string;
-    pdfBase64: string;
-    documentName?: string;
-  }) {
-    const result = await this.zapsignService.createDocument(dto);
-    
+  async sendDocument(
+    @CurrentUser() user: CurrentUserData,
+    @Body()
+    dto: {
+      leadId: string;
+      signerName: string;
+      signerEmail: string;
+      signerPhone?: string;
+      pdfBase64: string;
+      documentName?: string;
+    },
+  ) {
+    const result = await this.zapsignService.createDocument(
+      dto,
+      user.id,
+      user.role,
+    );
+
     return {
       success: true,
       message: 'Documento enviado para assinatura com sucesso',
@@ -50,9 +61,16 @@ export class ZapsignController {
    */
   @Get('status/:token')
   @UseGuards(JwtAuthGuard)
-  async getStatus(@Param('token') token: string) {
-    const result = await this.zapsignService.getDocumentStatus(token);
-    
+  async getStatus(
+    @CurrentUser() user: CurrentUserData,
+    @Param('token') token: string,
+  ) {
+    const result = await this.zapsignService.getAuthorizedDocumentStatus(
+      token,
+      user.id,
+      user.role,
+    );
+
     return {
       success: true,
       data: result,
@@ -66,9 +84,13 @@ export class ZapsignController {
   @Post('webhook')
   @Public()
   @HttpCode(HttpStatus.OK)
-  async handleWebhook(@Body() payload: any) {
+  async handleWebhook(
+    @Headers('authorization') authorization: string | undefined,
+    @Body() payload: unknown,
+  ) {
+    this.zapsignService.assertWebhookAuthorization(authorization);
     await this.zapsignService.handleWebhook(payload);
-    
+
     return { received: true };
   }
 }

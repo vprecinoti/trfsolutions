@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Param,
+  Body,
+  UseGuards,
+  Query,
+} from '@nestjs/common';
 import { ReunioesService } from './reunioes.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -10,8 +20,12 @@ export class ReunioesController {
   constructor(private readonly reunioesService: ReunioesService) {}
 
   @Get()
-  findAll(@CurrentUser() user: CurrentUserData) {
-    return this.reunioesService.findAll(user.id, user.role);
+  findAll(
+    @CurrentUser() user: CurrentUserData,
+    @Query('start') start?: string,
+    @Query('end') end?: string,
+  ) {
+    return this.reunioesService.findAll(user.id, user.role, start, end);
   }
 
   @Post()
@@ -25,7 +39,11 @@ export class ReunioesController {
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @CurrentUser() user: CurrentUserData, @Body() body: any) {
+  update(
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserData,
+    @Body() body: any,
+  ) {
     return this.reunioesService.update(id, user.id, user.role, body);
   }
 

@@ -81,10 +81,12 @@ export default function LoginPage() {
             {/* Logo TRF */}
             <div className="mb-8">
               <Image 
-                src="/trf-logo.png" 
+                src="/logowhite.svg"
                 alt="TRF Logo" 
                 width={120}
-                height={52}
+                height={68}
+                priority
+                loading="eager"
                 className="w-[120px] h-auto drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]"
               />
             </div>

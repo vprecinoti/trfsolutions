@@ -1,4 +1,13 @@
-import { IsOptional, IsString, IsArray, IsInt, IsObject, IsEnum, Min, Max } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsArray,
+  IsInt,
+  IsObject,
+  IsEnum,
+  Min,
+  Max,
+} from 'class-validator';
 
 export enum FormularioStatus {
   RASCUNHO = 'RASCUNHO',
@@ -7,6 +16,15 @@ export enum FormularioStatus {
 }
 
 export class UpdateFormularioDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedVersion?: number;
+
+  @IsOptional()
+  @IsString()
+  clientSaveId?: string;
+
   @IsOptional()
   @IsString()
   clienteNome?: string;
@@ -63,4 +81,3 @@ export class CompleteFormularioDto {
   @IsOptional() scoreFinal?: number;
   @IsOptional() @IsObject() pilarPontuacoes?: Record<string, unknown>;
 }
-

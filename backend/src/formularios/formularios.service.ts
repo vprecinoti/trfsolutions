@@ -1,8 +1,17 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
+import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { CreateFormularioDto } from './dto/create-formulario.dto';
-import { UpdateFormularioDto, FormularioStatus } from './dto/update-formulario.dto';
+import {
+  UpdateFormularioDto,
+  FormularioStatus,
+} from './dto/update-formulario.dto';
 
 @Injectable()
 export class FormulariosService {
@@ -12,20 +21,60 @@ export class FormulariosService {
   ) {}
 
   // Criar novo formulário (rascunho)
-  async create(userId: string, dto: CreateFormularioDto) {
-    return this.prisma.formulario.create({
-      data: {
-        userId,
-        clienteNome: dto.clienteNome,
-        clienteEmail: dto.clienteEmail,
-        clienteTelefone: dto.clienteTelefone,
-        objetivosSelecionados: dto.objetivosSelecionados || [],
-        respostas: dto.respostas || {},
-        stepAtual: dto.stepAtual || 0,
-        progresso: dto.progresso || 0,
-        status: 'RASCUNHO',
-      },
-    });
+  async create(userId: string, userRole: string, dto: CreateFormularioDto) {
+    if (dto.leadId) {
+      const lead = await this.prisma.lead.findFirst({
+        where:
+          userRole === 'ADMIN'
+            ? { id: dto.leadId }
+            : { id: dto.leadId, userId },
+        include: { formulario: { include: { lead: true } } },
+      });
+
+      if (!lead) {
+        throw new NotFoundException('Cliente não encontrado');
+      }
+
+      // Repetir o clique em "Criar Formulário" sempre retoma o mesmo registro.
+      if (lead.formulario) {
+        return lead.formulario;
+      }
+    }
+
+    const initialData = {
+      objetivosSelecionados: dto.objetivosSelecionados || [],
+      respostas: dto.respostas || {},
+      stepAtual: dto.stepAtual || 0,
+      progresso: dto.progresso || 0,
+      clienteNome: dto.clienteNome,
+      clienteEmail: dto.clienteEmail,
+      clienteTelefone: dto.clienteTelefone,
+    };
+    const contentHash = this.hashPayload(initialData);
+
+    try {
+      return await this.prisma.formulario.create({
+        data: {
+          userId,
+          leadId: dto.leadId,
+          ...initialData,
+          contentHash,
+          lastSavedAt: new Date(),
+          status: 'RASCUNHO',
+        },
+        include: { lead: true },
+      });
+    } catch (error) {
+      // A restrição unique de leadId fecha a pequena janela de dois cliques simultâneos.
+      if (dto.leadId) {
+        const existing = await this.prisma.formulario.findUnique({
+          where: { leadId: dto.leadId },
+          include: { lead: true },
+        });
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   // Listar formulários do usuário
@@ -50,7 +99,7 @@ export class FormulariosService {
   }
 
   // Buscar formulário por ID
-  async findOne(id: string, userId: string) {
+  async findOne(id: string, userId: string, userRole?: string) {
     const formulario = await this.prisma.formulario.findUnique({
       where: { id },
       include: {
@@ -62,8 +111,10 @@ export class FormulariosService {
       throw new NotFoundException('Formulário não encontrado');
     }
 
-    if (formulario.userId !== userId) {
-      throw new ForbiddenException('Você não tem permissão para acessar este formulário');
+    if (formulario.userId !== userId && userRole !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Você não tem permissão para acessar este formulário',
+      );
     }
 
     return formulario;
@@ -73,89 +124,157 @@ export class FormulariosService {
   async update(
     id: string,
     userId: string,
+    userRole: string,
     dto: UpdateFormularioDto,
     meta?: { source?: string; userAgent?: string; ipAddress?: string },
   ) {
-    // Verificar se existe e pertence ao usuário
-    const existing = await this.findOne(id, userId);
+    const existing = await this.findOne(id, userId, userRole);
+    const { expectedVersion, clientSaveId, ...formData } = dto;
 
-    const updateData: any = {
-      ...dto,
-    };
-
-    // Se está completando, adicionar data de conclusão
-    if (dto.status === FormularioStatus.COMPLETO) {
-      updateData.completedAt = new Date();
+    if (clientSaveId && existing.lastClientSaveId === clientSaveId) {
+      return existing;
     }
 
-    const updated = await this.prisma.formulario.update({
-      where: { id },
-      data: updateData,
-    });
+    const canonicalPayload = this.snapshotPayload({ ...existing, ...formData });
+    const contentHash = this.hashPayload(canonicalPayload);
 
-    // === BACKUP: Criar snapshot do estado completo ===
-    // Não bloqueia a resposta - executa em background
-    this.createSnapshot(updated, userId, meta).catch((err) => {
-      console.error('Falha ao criar snapshot do formulário (não crítico):', err);
-    });
+    // Duas abas podem chegar com a mesma versão. Conteúdo igual é seguro e idempotente;
+    // conteúdo diferente exige que a interface ofereça recuperação ao usuário.
+    if (expectedVersion !== undefined && expectedVersion !== existing.version) {
+      if (contentHash === existing.contentHash) return existing;
+      throw new ConflictException({
+        message: 'Este formulário foi alterado em outra aba ou dispositivo.',
+        code: 'FORMULARIO_VERSION_CONFLICT',
+        currentVersion: existing.version,
+        updatedAt: existing.updatedAt,
+      });
+    }
 
-    return updated;
-  }
+    if (
+      contentHash === existing.contentHash &&
+      dto.status !== FormularioStatus.COMPLETO
+    ) {
+      return existing;
+    }
 
-  /**
-   * Cria um snapshot do estado completo do formulário.
-   * Funciona como backup à prova de falhas - mesmo se algo der errado depois,
-   * é possível recuperar o estado nesse ponto.
-   * 
-   * Mantém as últimas 30 versões por formulário (limpa as mais antigas).
-   */
-  private async createSnapshot(
-    formulario: any,
-    userId: string,
-    meta?: { source?: string; userAgent?: string; ipAddress?: string },
-  ) {
-    try {
-      // Salvar snapshot
-      await this.prisma.formularioSnapshot.create({
+    return this.prisma.$transaction(async (tx) => {
+      const updatedRows = await tx.formulario.updateMany({
+        where: {
+          id,
+          ...(expectedVersion !== undefined
+            ? { version: expectedVersion }
+            : {}),
+        },
         data: {
-          formularioId: formulario.id,
-          userId,
-          payload: {
-            objetivosSelecionados: formulario.objetivosSelecionados,
-            respostas: formulario.respostas,
-            clienteNome: formulario.clienteNome,
-            clienteEmail: formulario.clienteEmail,
-            clienteTelefone: formulario.clienteTelefone,
-            stepAtual: formulario.stepAtual,
-            status: formulario.status,
-          },
-          stepAtual: formulario.stepAtual || 0,
-          progresso: formulario.progresso || 0,
-          source: meta?.source || 'auto-save',
-          clienteNome: formulario.clienteNome,
-          clienteEmail: formulario.clienteEmail,
-          userAgent: meta?.userAgent,
-          ipAddress: meta?.ipAddress,
+          ...formData,
+          ...(dto.status === FormularioStatus.COMPLETO
+            ? { completedAt: new Date() }
+            : {}),
+          version: { increment: 1 },
+          lastClientSaveId: clientSaveId,
+          contentHash,
+          lastSavedAt: new Date(),
         },
       });
 
-      // Limpar snapshots antigos: manter apenas os 30 mais recentes
-      const snapshots = await this.prisma.formularioSnapshot.findMany({
-        where: { formularioId: formulario.id },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true },
-        skip: 30,
-      });
-
-      if (snapshots.length > 0) {
-        await this.prisma.formularioSnapshot.deleteMany({
-          where: { id: { in: snapshots.map((s) => s.id) } },
+      if (updatedRows.count !== 1) {
+        const current = await tx.formulario.findUnique({ where: { id } });
+        throw new ConflictException({
+          message: 'Este formulário foi alterado em outra aba ou dispositivo.',
+          code: 'FORMULARIO_VERSION_CONFLICT',
+          currentVersion: current?.version,
+          updatedAt: current?.updatedAt,
         });
       }
-    } catch (err) {
-      // Snapshot falhou mas o update principal foi salvo, então não rethrow
-      console.error('Erro ao criar snapshot:', err);
-    }
+
+      const updated = await tx.formulario.findUniqueOrThrow({
+        where: { id },
+        include: { lead: true },
+      });
+
+      const source = meta?.source || 'auto-save';
+      const lastSnapshot = await tx.formularioSnapshot.findFirst({
+        where: { formularioId: id },
+        orderBy: { createdAt: 'desc' },
+      });
+      const isCheckpoint = [
+        'manual',
+        'step',
+        'recovery',
+        'beacon',
+        'complete',
+      ].includes(source);
+      const checkpointExpired =
+        !lastSnapshot ||
+        Date.now() - lastSnapshot.createdAt.getTime() >= 5 * 60 * 1000;
+
+      if (isCheckpoint || checkpointExpired) {
+        await tx.formularioSnapshot.create({
+          data: {
+            formularioId: updated.id,
+            userId: updated.userId,
+            payload: this.snapshotPayload(updated) as any,
+            stepAtual: updated.stepAtual,
+            progresso: updated.progresso,
+            source,
+            version: updated.version,
+            contentHash,
+            clienteNome: updated.clienteNome,
+            clienteEmail: updated.clienteEmail,
+            userAgent: meta?.userAgent,
+            ipAddress: meta?.ipAddress,
+          },
+        });
+
+        const expired = await tx.formularioSnapshot.findMany({
+          where: { formularioId: id },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true },
+          skip: 120,
+        });
+        if (expired.length) {
+          await tx.formularioSnapshot.deleteMany({
+            where: { id: { in: expired.map((snapshot) => snapshot.id) } },
+          });
+        }
+      }
+
+      return updated;
+    });
+  }
+
+  private snapshotPayload(formulario: any) {
+    return {
+      objetivosSelecionados: formulario.objetivosSelecionados,
+      respostas: formulario.respostas,
+      clienteNome: formulario.clienteNome,
+      clienteEmail: formulario.clienteEmail,
+      clienteTelefone: formulario.clienteTelefone,
+      stepAtual: formulario.stepAtual || 0,
+      progresso: formulario.progresso || 0,
+      status: formulario.status || 'RASCUNHO',
+    };
+  }
+
+  private hashPayload(payload: unknown) {
+    const normalize = (value: any): any => {
+      if (Array.isArray(value)) return value.map(normalize);
+      if (value && typeof value === 'object') {
+        return Object.keys(value)
+          .sort()
+          .reduce(
+            (result, key) => {
+              if (value[key] !== undefined) result[key] = normalize(value[key]);
+              return result;
+            },
+            {} as Record<string, unknown>,
+          );
+      }
+      return value;
+    };
+    return createHash('sha256')
+      .update(JSON.stringify(normalize(payload)))
+      .digest('hex');
   }
 
   /**
@@ -205,17 +324,40 @@ export class FormulariosService {
   async restoreSnapshot(snapshotId: string, userId: string) {
     const snapshot = await this.getSnapshot(snapshotId, userId);
     const payload = snapshot.payload as any;
+    const contentHash = this.hashPayload(payload);
 
-    return this.prisma.formulario.update({
-      where: { id: snapshot.formularioId },
-      data: {
-        objetivosSelecionados: payload.objetivosSelecionados,
-        respostas: payload.respostas,
-        clienteNome: payload.clienteNome,
-        clienteEmail: payload.clienteEmail,
-        clienteTelefone: payload.clienteTelefone,
-        stepAtual: payload.stepAtual || 0,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const restored = await tx.formulario.update({
+        where: { id: snapshot.formularioId },
+        data: {
+          objetivosSelecionados: payload.objetivosSelecionados,
+          respostas: payload.respostas,
+          clienteNome: payload.clienteNome,
+          clienteEmail: payload.clienteEmail,
+          clienteTelefone: payload.clienteTelefone,
+          stepAtual: payload.stepAtual || 0,
+          progresso: payload.progresso || 0,
+          status: payload.status || 'RASCUNHO',
+          version: { increment: 1 },
+          contentHash,
+          lastSavedAt: new Date(),
+        },
+      });
+      await tx.formularioSnapshot.create({
+        data: {
+          formularioId: restored.id,
+          userId,
+          payload: this.snapshotPayload(restored) as any,
+          stepAtual: restored.stepAtual,
+          progresso: restored.progresso,
+          source: 'restore',
+          version: restored.version,
+          contentHash,
+          clienteNome: restored.clienteNome,
+          clienteEmail: restored.clienteEmail,
+        },
+      });
+      return restored;
     });
   }
 
@@ -230,126 +372,135 @@ export class FormulariosService {
   }
 
   // Completar formulário e criar/atualizar lead
-  async complete(id: string, userId: string, dadosContrato?: {
-    cpf?: string;
-    rg?: string;
-    endereco?: string;
-    bairro?: string;
-    cep?: string;
-    cidade?: string;
-    estado?: string;
-    estadoCivil?: string;
-    profissao?: string;
-    valorContrato?: number;
-    formaPagamento?: string;
-    scoreFinal?: number;
-    pilarPontuacoes?: Record<string, unknown>;
-  }) {
+  async complete(
+    id: string,
+    userId: string,
+    dadosContrato?: {
+      cpf?: string;
+      rg?: string;
+      endereco?: string;
+      bairro?: string;
+      cep?: string;
+      cidade?: string;
+      estado?: string;
+      estadoCivil?: string;
+      profissao?: string;
+      valorContrato?: number;
+      formaPagamento?: string;
+      scoreFinal?: number;
+      pilarPontuacoes?: Record<string, unknown>;
+    },
+  ) {
     const formulario = await this.findOne(id, userId);
 
     if (!formulario.clienteNome || !formulario.clienteEmail) {
-      throw new ForbiddenException('Preencha os dados do cliente para finalizar');
+      throw new ForbiddenException(
+        'Preencha os dados do cliente para finalizar',
+      );
     }
-
-    let lead;
 
     // Score arredondado em 2 casas (compativel com Float? do Prisma)
-    const scoreFinalNormalizado = typeof dadosContrato?.scoreFinal === 'number'
-      ? Math.round(dadosContrato.scoreFinal * 100) / 100
-      : undefined;
-
-    // Se já existe um lead vinculado, atualiza ao invés de criar
-    if (formulario.leadId) {
-      lead = await this.prisma.lead.update({
-        where: { id: formulario.leadId },
-        data: {
-          nome: formulario.clienteNome,
-          email: formulario.clienteEmail,
-          telefone: formulario.clienteTelefone,
-          // Dados do contrato
-          cpf: dadosContrato?.cpf,
-          rg: dadosContrato?.rg,
-          endereco: dadosContrato?.endereco,
-          bairro: dadosContrato?.bairro,
-          cep: dadosContrato?.cep,
-          cidade: dadosContrato?.cidade,
-          estado: dadosContrato?.estado,
-          estadoCivil: dadosContrato?.estadoCivil,
-          profissao: dadosContrato?.profissao,
-          valorContrato: dadosContrato?.valorContrato,
-          formaPagamento: dadosContrato?.formaPagamento,
-          statusContrato: 'enviado',
-          contratoEnviadoEm: new Date(),
-          status: 'PROPOSTA_ENVIADA',
-          scoreFinal: scoreFinalNormalizado,
-          pilarPontuacoes: dadosContrato?.pilarPontuacoes
-            ? (dadosContrato.pilarPontuacoes as any)
-            : undefined,
-          resultadoJson: {
-            objetivos: formulario.objetivosSelecionados,
-            respostas: formulario.respostas,
-          },
+    const scoreFinalNormalizado =
+      typeof dadosContrato?.scoreFinal === 'number'
+        ? Math.round(dadosContrato.scoreFinal * 100) / 100
+        : undefined;
+    const completedAt = new Date();
+    const result = await this.prisma.$transaction(async (tx) => {
+      const leadData = {
+        nome: formulario.clienteNome!,
+        email: formulario.clienteEmail!,
+        telefone: formulario.clienteTelefone,
+        cpf: dadosContrato?.cpf,
+        rg: dadosContrato?.rg,
+        endereco: dadosContrato?.endereco,
+        bairro: dadosContrato?.bairro,
+        cep: dadosContrato?.cep,
+        cidade: dadosContrato?.cidade,
+        estado: dadosContrato?.estado,
+        estadoCivil: dadosContrato?.estadoCivil,
+        profissao: dadosContrato?.profissao,
+        valorContrato: dadosContrato?.valorContrato,
+        formaPagamento: dadosContrato?.formaPagamento,
+        statusContrato: dadosContrato ? 'enviado' : 'pendente',
+        contratoEnviadoEm: dadosContrato ? completedAt : undefined,
+        status: dadosContrato
+          ? ('PROPOSTA_ENVIADA' as const)
+          : ('FORMULARIO_PREENCHIDO' as const),
+        scoreFinal: scoreFinalNormalizado,
+        pilarPontuacoes: dadosContrato?.pilarPontuacoes
+          ? (dadosContrato.pilarPontuacoes as any)
+          : undefined,
+        resultadoJson: {
+          ...((formulario.lead?.resultadoJson as Record<string, unknown>) ||
+            {}),
+          objetivos: formulario.objetivosSelecionados,
+          respostas: formulario.respostas,
         },
-      });
-    } else {
-      // Criar novo lead a partir do formulário
-      lead = await this.prisma.lead.create({
-        data: {
-          userId,
-          nome: formulario.clienteNome,
-          email: formulario.clienteEmail,
-          telefone: formulario.clienteTelefone,
-          // Dados do contrato
-          cpf: dadosContrato?.cpf,
-          rg: dadosContrato?.rg,
-          endereco: dadosContrato?.endereco,
-          bairro: dadosContrato?.bairro,
-          cep: dadosContrato?.cep,
-          cidade: dadosContrato?.cidade,
-          estado: dadosContrato?.estado,
-          estadoCivil: dadosContrato?.estadoCivil,
-          profissao: dadosContrato?.profissao,
-          valorContrato: dadosContrato?.valorContrato,
-          formaPagamento: dadosContrato?.formaPagamento,
-          statusContrato: dadosContrato ? 'enviado' : 'pendente',
-          contratoEnviadoEm: dadosContrato ? new Date() : undefined,
-          status: dadosContrato ? 'PROPOSTA_ENVIADA' : 'FORMULARIO_PREENCHIDO',
-          scoreFinal: scoreFinalNormalizado,
-          pilarPontuacoes: dadosContrato?.pilarPontuacoes
-            ? (dadosContrato.pilarPontuacoes as any)
-            : undefined,
-          resultadoJson: {
-            objetivos: formulario.objetivosSelecionados,
-            respostas: formulario.respostas,
-          },
-        },
-      });
-    }
+      };
 
-    // Atualizar formulário como completo e vincular ao lead
-    const formularioAtualizado = await this.prisma.formulario.update({
-      where: { id },
-      data: {
+      const lead = formulario.leadId
+        ? await tx.lead.update({
+            where: { id: formulario.leadId },
+            data: leadData,
+          })
+        : await tx.lead.create({ data: { userId, ...leadData } });
+
+      const completedState = {
+        ...formulario,
         status: 'COMPLETO',
-        completedAt: new Date(),
-        leadId: lead.id,
         progresso: 100,
-      },
-      include: {
-        lead: true,
-      },
+      };
+      const contentHash = this.hashPayload(
+        this.snapshotPayload(completedState),
+      );
+      const formularioAtualizado = await tx.formulario.update({
+        where: { id },
+        data: {
+          status: 'COMPLETO',
+          completedAt,
+          leadId: lead.id,
+          progresso: 100,
+          version: { increment: 1 },
+          contentHash,
+          lastSavedAt: completedAt,
+        },
+        include: { lead: true },
+      });
+
+      await tx.formularioSnapshot.create({
+        data: {
+          formularioId: id,
+          userId,
+          payload: this.snapshotPayload(formularioAtualizado) as any,
+          stepAtual: formularioAtualizado.stepAtual,
+          progresso: 100,
+          source: 'complete',
+          version: formularioAtualizado.version,
+          contentHash,
+          clienteNome: formularioAtualizado.clienteNome,
+          clienteEmail: formularioAtualizado.clienteEmail,
+        },
+      });
+
+      return { lead, formularioAtualizado };
     });
+    const { lead, formularioAtualizado } = result;
 
     // Enviar email de formulário preenchido
     if (lead.email) {
-      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-      this.emailService.enviarFormularioPreenchido(
-        lead.email,
-        lead.nome,
-        user?.name || 'TRF Solutions',
-      ).catch((err) => {
-        console.error('Falha ao enviar email de formulário preenchido:', err);
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true },
       });
+      this.emailService
+        .enviarFormularioPreenchido(
+          lead.email,
+          lead.nome,
+          user?.name || 'TRF Solutions',
+        )
+        .catch((err) => {
+          console.error('Falha ao enviar email de formulário preenchido:', err);
+        });
     }
 
     return formularioAtualizado;
@@ -372,4 +523,3 @@ export class FormulariosService {
     };
   }
 }
-

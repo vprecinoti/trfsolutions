@@ -10,8 +10,10 @@ import {
   Plus, Save, Eye, X, Download
 } from "lucide-react";
 import Link from "next/link";
-import { getLead, deleteLead, updateLeadStatus, Lead } from "@/lib/api/leads";
+import { getLead, deleteLead, updateLead, updateLeadStatus, Lead } from "@/lib/api/leads";
 import { createFormulario } from "@/lib/api/formularios";
+import { useAuthStore } from "@/store/auth";
+import { sendContractToZapSign } from "@/lib/api/zapsign";
 
 export default function ClienteDetalhesPage() {
   const params = useParams();
@@ -26,19 +28,22 @@ export default function ClienteDetalhesPage() {
   const [newStatus, setNewStatus] = useState("");
   const [feedback, setFeedback] = useState("");
   const [savingFeedback, setSavingFeedback] = useState(false);
-  const [userRole, setUserRole] = useState<string>("Usuário");
+  const authRole = useAuthStore((state) => state.user?.role);
+  const userRole = authRole === "ADMIN" ? "Administrador" : authRole === "PREMIUM" ? "Consultor Premium" : "Consultor";
   
   // Estados para visualização do contrato
   const [showContratoModal, setShowContratoModal] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [criandoFormulario, setCriandoFormulario] = useState(false);
+  const [reenviandoContrato, setReenviandoContrato] = useState(false);
 
   const handleCriarFormulario = async () => {
     if (!lead || criandoFormulario) return;
     try {
       setCriandoFormulario(true);
       const novo = await createFormulario({
+        leadId: lead.id,
         clienteNome: lead.nome,
         clienteEmail: lead.email,
         clienteTelefone: lead.telefone || undefined,
@@ -56,22 +61,6 @@ export default function ClienteDetalhesPage() {
       loadLead();
     }
     
-    if (typeof window !== "undefined") {
-      const userStr = localStorage.getItem("user");
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          const roleMap: Record<string, string> = {
-            ADMIN: "Administrador",
-            BASIC: "Consultor",
-            PREMIUM: "Consultor Premium",
-          };
-          setUserRole(roleMap[user.role] || user.role || "Usuário");
-        } catch (err) {
-          console.error("Erro ao parsear usuário:", err);
-        }
-      }
-    }
   }, [clienteId]);
 
   const loadLead = async () => {
@@ -80,6 +69,7 @@ export default function ClienteDetalhesPage() {
       const data = await getLead(clienteId);
       setLead(data);
       setNewStatus(data.status);
+      setFeedback(data.feedback || "");
     } catch (err) {
       console.error("Erro ao carregar cliente:", err);
     } finally {
@@ -118,10 +108,18 @@ export default function ClienteDetalhesPage() {
   };
 
   const handleSaveFeedback = async () => {
-    setSavingFeedback(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    setSavingFeedback(false);
-    alert("Feedback salvo com sucesso!");
+    if (!lead || !feedback.trim()) return;
+    try {
+      setSavingFeedback(true);
+      const updated = await updateLead(lead.id, { feedback: feedback.trim() });
+      setLead((current) => current ? { ...current, ...updated } : updated);
+      alert("Feedback salvo com sucesso!");
+    } catch (err) {
+      console.error("Erro ao salvar feedback:", err);
+      alert("Não foi possível salvar o feedback.");
+    } finally {
+      setSavingFeedback(false);
+    }
   };
 
   // Função para converter número em extenso
@@ -179,45 +177,43 @@ export default function ClienteDetalhesPage() {
   };
 
   // Função para visualizar o contrato
-  const handleVisualizarContrato = async () => {
-    if (!lead) return;
-    
-    try {
-      setGerandoPdf(true);
-      setShowContratoModal(true);
-      
-      // Import dinâmico para evitar problemas de SSR
+  const gerarContratoBlob = async (cliente: Lead) => {
       const { pdf } = await import("@react-pdf/renderer");
       const { ContratoPDF } = await import("@/lib/contract/ContratoPDF");
-      
-      // Montar dados do contrato a partir do lead
       const dadosContrato = {
-        nomeCompleto: lead.nome,
-        endereco: lead.endereco || "",
-        bairro: lead.bairro || "",
-        cep: lead.cep || "",
-        cidade: lead.cidade || "",
-        estado: lead.estado || "",
+        nomeCompleto: cliente.nome,
+        endereco: cliente.endereco || "",
+        bairro: cliente.bairro || "",
+        cep: cliente.cep || "",
+        cidade: cliente.cidade || "",
+        estado: cliente.estado || "",
         telefoneFixo: "",
-        celular: lead.telefone || "",
-        email: lead.email,
-        rg: lead.rg || "",
-        cpf: lead.cpf || "",
-        estadoCivil: lead.estadoCivil || "",
-        profissao: lead.profissao || "",
-        valorAP: lead.valorContrato 
-          ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(lead.valorContrato)
+        celular: cliente.telefone || "",
+        email: cliente.email,
+        rg: cliente.rg || "",
+        cpf: cliente.cpf || "",
+        estadoCivil: cliente.estadoCivil || "",
+        profissao: cliente.profissao || "",
+        valorAP: cliente.valorContrato
+          ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cliente.valorContrato)
           : "",
-        valorAPExtenso: lead.valorContrato ? numeroParaExtenso(Math.round(lead.valorContrato)) : "",
-        formaPagamento: (lead.formaPagamento as "pix" | "cartao") || "pix",
+        valorAPExtenso: cliente.valorContrato ? numeroParaExtenso(Math.round(cliente.valorContrato)) : "",
+        formaPagamento: (cliente.formaPagamento as "pix" | "cartao") || "pix",
         numeroParcelas: "",
         vencimentoAP: "",
         numeroConta: "12345-6",
         numeroAgencia: "0001",
         nomeBanco: "Itaú Unibanco",
       };
-      
-      const blob = await pdf(<ContratoPDF dados={dadosContrato} />).toBlob();
+      return pdf(<ContratoPDF dados={dadosContrato} />).toBlob();
+  };
+
+  const handleVisualizarContrato = async () => {
+    if (!lead) return;
+    try {
+      setGerandoPdf(true);
+      setShowContratoModal(true);
+      const blob = await gerarContratoBlob(lead);
       const url = URL.createObjectURL(blob);
       
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
@@ -228,6 +224,36 @@ export default function ClienteDetalhesPage() {
       setShowContratoModal(false);
     } finally {
       setGerandoPdf(false);
+    }
+  };
+
+  const handleReenviarContrato = async () => {
+    if (!lead || reenviandoContrato) return;
+    if (!confirm(`Reenviar o contrato para ${lead.email}?`)) return;
+    try {
+      setReenviandoContrato(true);
+      const blob = await gerarContratoBlob(lead);
+      const pdfBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      await sendContractToZapSign({
+        leadId: lead.id,
+        signerName: lead.nome,
+        signerEmail: lead.email,
+        signerPhone: lead.telefone?.replace(/\D/g, ""),
+        pdfBase64,
+        documentName: `Contrato de Consultoria - ${lead.nome}`,
+      });
+      await loadLead();
+      alert("Contrato reenviado com sucesso.");
+    } catch (err: any) {
+      console.error("Erro ao reenviar contrato:", err);
+      alert(err?.response?.data?.message || "Não foi possível reenviar o contrato.");
+    } finally {
+      setReenviandoContrato(false);
     }
   };
 
@@ -724,12 +750,12 @@ export default function ClienteDetalhesPage() {
                     </button>
                     {lead.statusContrato !== 'assinado' && (
                       <button 
-                        disabled
-                        title="Será habilitado após integração com plataforma de assinatura"
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-[#3A8DFF]/50 text-white/70 rounded-xl text-sm font-medium cursor-not-allowed"
+                        onClick={handleReenviarContrato}
+                        disabled={reenviandoContrato}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-[#3A8DFF] text-white rounded-xl text-sm font-medium hover:bg-[#3A8DFF]/80 disabled:opacity-60"
                       >
-                        <Mail className="w-4 h-4" />
-                        Reenviar Contrato
+                        {reenviandoContrato ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                        {reenviandoContrato ? "Reenviando..." : "Reenviar Contrato"}
                       </button>
                     )}
                   </div>
@@ -741,7 +767,13 @@ export default function ClienteDetalhesPage() {
                   </div>
                   <h3 className="text-lg font-medium text-white mb-2">Nenhum contrato cadastrado</h3>
                   <p className="text-white/50 mb-6">Adicione informações do contrato deste cliente</p>
-                  <button className="inline-flex items-center gap-2 px-5 py-3 bg-[#3A8DFF] text-white rounded-xl font-medium hover:bg-[#3A8DFF]/80 transition-colors">
+                  <button
+                    onClick={() => lead.formulario
+                      ? router.push(`/dashboard/formulario/novo?id=${lead.formulario.id}`)
+                      : void handleCriarFormulario()}
+                    disabled={criandoFormulario}
+                    className="inline-flex items-center gap-2 px-5 py-3 bg-[#3A8DFF] text-white rounded-xl font-medium hover:bg-[#3A8DFF]/80 transition-colors disabled:opacity-60"
+                  >
                     <Plus className="w-4 h-4" />
                     Adicionar Contrato
                   </button>
@@ -846,7 +878,9 @@ export default function ClienteDetalhesPage() {
                           <CheckCircle className="w-6 h-6 text-emerald-400" />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-white">Formulário Completo</h3>
+                          <h3 className="font-semibold text-white">
+                            {lead.formulario.status === "COMPLETO" ? "Formulário Completo" : "Formulário em andamento"}
+                          </h3>
                           <p className="text-sm text-white/50">
                             {lead.formulario.completedAt 
                               ? `Concluído em ${formatDateShort(lead.formulario.completedAt)}`
@@ -861,7 +895,7 @@ export default function ClienteDetalhesPage() {
                         className="inline-flex items-center gap-2 px-4 py-2 bg-[#3A8DFF] text-white rounded-xl text-sm font-medium hover:bg-[#3A8DFF]/80 transition-colors"
                       >
                         <Eye className="w-4 h-4" />
-                        Ver Formulário
+                        {lead.formulario.status === "COMPLETO" ? "Ver Formulário" : "Continuar Formulário"}
                       </Link>
                     </div>
                   </div>

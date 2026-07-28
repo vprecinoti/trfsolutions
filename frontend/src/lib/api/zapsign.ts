@@ -24,7 +24,7 @@ interface SendContractResponse {
  * Envia contrato para assinatura via ZapSign
  */
 export async function sendContractToZapSign(dto: SendContractDto): Promise<SendContractResponse> {
-  const response = await api.post<SendContractResponse>("/zapsign/send", dto);
+  const response = await api.post<SendContractResponse>("/zapsign/send", dto, { timeout: 120_000 });
   return response.data;
 }
 

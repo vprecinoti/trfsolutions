@@ -15,8 +15,13 @@ export interface Reuniao {
   updatedAt: string;
 }
 
-export async function getReunioes(): Promise<Reuniao[]> {
-  const response = await api.get<Reuniao[]>("/reunioes");
+export async function getReunioes(start?: Date, end?: Date): Promise<Reuniao[]> {
+  const response = await api.get<Reuniao[]>("/reunioes", {
+    params: {
+      ...(start ? { start: start.toISOString() } : {}),
+      ...(end ? { end: end.toISOString() } : {}),
+    },
+  });
   return response.data;
 }
 

@@ -14,7 +14,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { getReunioes, createReuniao, updateReuniao, deleteReuniao, Reuniao } from "@/lib/api/reunioes";
-import { getLeads, Lead } from "@/lib/api/leads";
+import { getLeadOptions, Lead } from "@/lib/api/leads";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MESES = [
@@ -42,7 +42,7 @@ function getCorTipo(tipo: string) {
 
 export default function AgendaPage() {
   const [reunioes, setReunioes] = useState<Reuniao[]>([]);
-  const [leads, setLeads] = useState<Lead[]>([]);
+  const [leads, setLeads] = useState<Array<Pick<Lead, "id" | "nome" | "email">>>([]);
   const [loading, setLoading] = useState(true);
   const [mesAtual, setMesAtual] = useState(new Date());
   const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
@@ -58,16 +58,30 @@ export default function AgendaPage() {
     leadId: "",
   });
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  useEffect(() => { void loadLeadOptions(); }, []);
+  useEffect(() => { void loadReunioesDoMes(); }, [mesAtual]);
 
-  const loadData = async () => {
+  const getRange = (month: Date) => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const start = new Date(month.getFullYear(), month.getMonth(), 1 - first.getDay());
+    const end = new Date(start);
+    end.setDate(start.getDate() + 42);
+    return { start, end };
+  };
+
+  const loadLeadOptions = async () => {
+    try {
+      setLeads(await getLeadOptions());
+    } catch (err) {
+      console.error("Erro ao carregar opções de clientes:", err);
+    }
+  };
+
+  const loadReunioesDoMes = async () => {
     try {
       setLoading(true);
-      const [reunioesData, leadsData] = await Promise.all([getReunioes(), getLeads()]);
-      setReunioes(reunioesData);
-      setLeads(leadsData);
+      const { start, end } = getRange(mesAtual);
+      setReunioes(await getReunioes(start, end));
     } catch (err) {
       console.error("Erro ao carregar dados:", err);
     } finally {
@@ -140,7 +154,7 @@ export default function AgendaPage() {
         leadId: novaReuniao.leadId || undefined,
       });
       setShowModal(false);
-      await loadData();
+      await loadReunioesDoMes();
     } catch (err) {
       console.error("Erro ao criar reunião:", err);
       alert("Erro ao criar reunião");
@@ -153,7 +167,7 @@ export default function AgendaPage() {
     if (!confirm("Deseja remover esta reunião?")) return;
     try {
       await deleteReuniao(id);
-      await loadData();
+      await loadReunioesDoMes();
     } catch (err) {
       console.error("Erro ao remover reunião:", err);
     }
@@ -162,7 +176,7 @@ export default function AgendaPage() {
   const atualizarStatus = async (id: string, status: string) => {
     try {
       await updateReuniao(id, { status });
-      await loadData();
+      await loadReunioesDoMes();
     } catch (err) {
       console.error("Erro ao atualizar status:", err);
     }
