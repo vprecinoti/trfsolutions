@@ -5,6 +5,10 @@ import { boasVindasTemplate } from './templates/boas-vindas.template';
 import { reuniaoAgendadaTemplate } from './templates/reuniao-agendada.template';
 import { reuniaoRemarcadaTemplate } from './templates/reuniao-remarcada.template';
 import { formularioPreenchidoTemplate } from './templates/formulario-preenchido.template';
+import {
+  novoLeadPlanejamentoTemplate,
+  type NovoLeadPlanejamentoData,
+} from './templates/novo-lead-planejamento.template';
 
 @Injectable()
 export class EmailService {
@@ -19,12 +23,19 @@ export class EmailService {
     this.logger.log(`EmailService inicializado | from: ${this.fromEmail} | apiKey: ${apiKey ? 're_...' + apiKey.slice(-4) : 'NÃO CONFIGURADA'}`);
   }
 
-  private async enviar(para: string, subject: string, html: string, cc?: string) {
+  private async enviar(
+    para: string,
+    subject: string,
+    html: string,
+    cc?: string,
+    replyTo?: string,
+  ) {
     try {
       const { data, error } = await this.resend.emails.send({
         from: this.fromEmail,
         to: para,
         ...(cc && { cc }),
+        ...(replyTo && { replyTo }),
         subject,
         html,
       });
@@ -95,5 +106,22 @@ export class EmailService {
   async enviarFormularioPreenchido(para: string, nomeCliente: string, nomeConsultor: string) {
     const html = formularioPreenchidoTemplate({ nomeCliente, nomeConsultor });
     return this.enviar(para, 'Formulário preenchido com sucesso! ✅', html);
+  }
+
+  /** Notificação interna de um novo lead capturado pela landing pública. */
+  async enviarNovoLeadPlanejamento(
+    para: string,
+    data: Omit<NovoLeadPlanejamentoData, 'leadId'>,
+    leadId: string,
+  ) {
+    const html = novoLeadPlanejamentoTemplate({ ...data, leadId });
+    const safeName = data.name.replace(/[\r\n]+/g, ' ').trim();
+    return this.enviar(
+      para,
+      `Novo lead — Planejamento Financeiro — ${safeName}`,
+      html,
+      undefined,
+      data.email,
+    );
   }
 }

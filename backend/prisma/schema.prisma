@@ -131,6 +131,10 @@ model Lead {
   resultadoJson     Json?      @map("resultado_json") // Armazena o resultado completo
   feedback          String?
   feedbackUpdatedAt DateTime?  @map("feedback_updated_at")
+  origemLead        String?    @map("origem_lead")
+  capturaLead       Json?      @map("captura_lead")
+  consentAcceptedAt DateTime?  @map("consent_accepted_at")
+  submissionId      String?    @unique @map("submission_id")
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 

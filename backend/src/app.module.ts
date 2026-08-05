@@ -16,6 +16,7 @@ import { ErrorLogsModule } from './error-logs/error-logs.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { PublicLeadsModule } from './public-leads/public-leads.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
     ReunioesModule,
     EmailModule,
     ErrorLogsModule,
+    PublicLeadsModule,
   ],
   controllers: [AppController],
   providers: [
