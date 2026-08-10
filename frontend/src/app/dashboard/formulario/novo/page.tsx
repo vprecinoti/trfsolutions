@@ -45,6 +45,7 @@ import {
   pilaresMeta,
 } from "@/lib/scoring";
 import type { ResultadoGeral } from "@/lib/scoring";
+import { useAuthStore } from "@/store/auth";
 
 const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
@@ -586,6 +587,7 @@ const CUPONS_DESCONTO: Record<string, number> = {
 function FormularioNovoContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const currentUser = useAuthStore((state) => state.user);
   const idFromUrl = searchParams.get("id");
   const clienteIdFromUrl = searchParams.get("clienteId");
   const [formularioId, setFormularioId] = useState<string | null>(idFromUrl);
@@ -2009,74 +2011,50 @@ function FormularioNovoContent() {
     setShowContratoModal(true);
   };
 
-  // Gera PDF do relatório completo (Aba 7 + diagnóstico) via html2canvas + jspdf
+  // Gera um documento A4 próprio, com a identidade visual TRF Finance.
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const gerarPdfRelatorio = async () => {
-    const el = document.getElementById("relatorio-pdf-content");
-    if (!el) {
-      alert("Não foi possível localizar o conteúdo do relatório.");
-      return;
-    }
     try {
       setGerandoPdf(true);
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import("html2canvas-pro"),
-        import("jspdf"),
+      const [{ pdf }, { RelatorioFinanceiroPDF }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("@/components/relatorio/RelatorioFinanceiroPDF"),
       ]);
 
-      // Mantém boa resolução sem estourar a memória em relatórios muito longos.
-      const contentWidth = Math.max(el.scrollWidth, 1);
-      const contentHeight = Math.max(el.scrollHeight, 1);
-      const maxCanvasPixels = 24_000_000;
-      const safeScale = Math.min(
-        1.75,
-        Math.max(1, Math.sqrt(maxCanvasPixels / (contentWidth * contentHeight))),
-      );
-
-      const canvas = await html2canvas(el, {
-        backgroundColor: "#0f172a", // slate-900
-        scale: safeScale,
-        useCORS: true,
-        logging: false,
-        windowWidth: contentWidth,
-        windowHeight: contentHeight,
-      });
-
-      if (!canvas.width || !canvas.height) {
-        throw new Error("O relatório gerou uma imagem vazia");
-      }
-
-      const imgData = canvas.toDataURL("image/jpeg", 0.88);
-
-      // Layout PDF A4 retrato: 210 x 297 mm
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageWidthMm = pdf.internal.pageSize.getWidth();
-      const pageHeightMm = pdf.internal.pageSize.getHeight();
-      const marginMm = 8;
-      const usableWidthMm = pageWidthMm - marginMm * 2;
-
-      // Escala imagem para caber na largura útil
-      const imgWidthMm = usableWidthMm;
-      const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
-
-      // Se couber em uma página só
-      if (imgHeightMm <= pageHeightMm - marginMm * 2) {
-        pdf.addImage(imgData, "JPEG", marginMm, marginMm, imgWidthMm, imgHeightMm);
-      } else {
-        // Quebra a imagem em várias páginas.
-        // Usamos a mesma imagem e "movemos" o offset com um posicionamento negativo.
-        const totalPagesNeeded = Math.ceil(imgHeightMm / (pageHeightMm - marginMm * 2));
-        for (let i = 0; i < totalPagesNeeded; i++) {
-          if (i > 0) pdf.addPage();
-          const offsetMm = -(i * (pageHeightMm - marginMm * 2));
-          pdf.addImage(imgData, "JPEG", marginMm, marginMm + offsetMm, imgWidthMm, imgHeightMm);
-        }
-      }
+      const reportBlob = await pdf(
+        <RelatorioFinanceiroPDF
+          resultado={resultadoGeral}
+          nomeCliente={dadosCliente.nome}
+          consultorNome={currentUser?.name}
+          dataEmissao={new Date().toLocaleDateString("pt-BR")}
+          patrimonioLiquido={patrimonioLiquido}
+          fluxo={{
+            totalRendaLiquida,
+            totalGastosFixos,
+            totalGastosVariaveis,
+            totalProtecao,
+            totalInvestimentos,
+            saldoFinal,
+            capacidadePoupar,
+            percFixo: Number(percFixo),
+            percVariavel: Number(percVariavel),
+            percProtecao: Number(percProtecao),
+            percInvestimento: Number(percInvestimento),
+          }}
+        />,
+      ).toBlob();
 
       const nomeArquivo = `Relatorio_${(dadosCliente.nome || "cliente").replace(/\s+/g, "_")}_${new Date()
         .toISOString()
         .slice(0, 10)}.pdf`;
-      pdf.save(nomeArquivo);
+      const downloadUrl = URL.createObjectURL(reportBlob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = nomeArquivo;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1_000);
     } catch (err) {
       console.error("Erro ao gerar PDF:", err);
       const error = err as Error;
