@@ -22,17 +22,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        active: true,
-        tokenVersion: true,
-      },
-    });
+    const user = await this.prisma.withTransientRetry(
+      () =>
+        this.prisma.user.findUnique({
+          where: { id: payload.sub },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            active: true,
+            tokenVersion: true,
+          },
+        }),
+      'auth.jwt.validate',
+    );
 
     if (!user || !user.active) {
       throw new UnauthorizedException('Usuário não encontrado ou inativo');

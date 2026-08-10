@@ -7,12 +7,13 @@ export class AdminService {
   constructor(private prisma: PrismaService) {}
 
   async getSystemStats(): Promise<SystemStats> {
-    const [totalUsers, totalClients, totalFormularios, totalLeads] = await Promise.all([
-      this.prisma.user.count(),
-      this.prisma.lead.count(),
-      this.prisma.formulario.count(),
-      this.prisma.lead.count(),
-    ]);
+    const [totalUsers, totalClients, totalFormularios, totalLeads] =
+      await Promise.all([
+        this.prisma.user.count(),
+        this.prisma.lead.count(),
+        this.prisma.formulario.count(),
+        this.prisma.lead.count(),
+      ]);
 
     const recentActivity = await this.getRecentActivity();
     const systemAlerts = await this.getSystemAlerts();
@@ -38,7 +39,7 @@ export class AdminService {
       select: { id: true, email: true, name: true, createdAt: true },
     });
 
-    recentUsers.forEach(user => {
+    recentUsers.forEach((user) => {
       activities.push({
         id: `user_${user.id}`,
         type: 'user_created',
@@ -54,7 +55,7 @@ export class AdminService {
       select: { id: true, nome: true, email: true, createdAt: true },
     });
 
-    recentLeads.forEach(lead => {
+    recentLeads.forEach((lead) => {
       activities.push({
         id: `lead_${lead.id}`,
         type: 'client_created',
@@ -67,10 +68,14 @@ export class AdminService {
     const recentFormularios = await this.prisma.formulario.findMany({
       take: 5,
       orderBy: { createdAt: 'desc' },
-      select: { id: true, createdAt: true, user: { select: { name: true, email: true } } },
+      select: {
+        id: true,
+        createdAt: true,
+        user: { select: { name: true, email: true } },
+      },
     });
 
-    recentFormularios.forEach(form => {
+    recentFormularios.forEach((form) => {
       activities.push({
         id: `form_${form.id}`,
         type: 'formulario_created',
@@ -83,14 +88,20 @@ export class AdminService {
     const recentLogins = await this.prisma.loginLog.findMany({
       take: 10,
       orderBy: { createdAt: 'desc' },
-      select: { id: true, email: true, success: true, createdAt: true, failReason: true },
+      select: {
+        id: true,
+        email: true,
+        success: true,
+        createdAt: true,
+        failReason: true,
+      },
     });
 
-    recentLogins.forEach(login => {
+    recentLogins.forEach((login) => {
       activities.push({
         id: `login_${login.id}`,
         type: login.success ? 'login_success' : 'login_failed',
-        description: login.success 
+        description: login.success
           ? `Login: ${login.email}`
           : `Falha login: ${login.failReason || 'Credenciais inválidas'}`,
         timestamp: login.createdAt.toISOString(),
@@ -99,7 +110,10 @@ export class AdminService {
     });
 
     return activities
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .sort(
+        (a, b) =>
+          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      )
       .slice(0, 20);
   }
 
@@ -134,6 +148,24 @@ export class AdminService {
         type: 'warning',
         title: 'Tentativas de Login Falhadas',
         description: `${recentFailedLogins} falhas nas últimas 24h`,
+        timestamp: new Date().toISOString(),
+        resolved: false,
+      });
+    }
+
+    const recentApplicationErrors = await this.prisma.errorLog.count({
+      where: {
+        resolved: false,
+        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      },
+    });
+
+    if (recentApplicationErrors > 0) {
+      alerts.push({
+        id: 'application_errors',
+        type: 'error',
+        title: 'Erros da Aplicacao',
+        description: `${recentApplicationErrors} erro(s) não resolvido(s) nas últimas 24h`,
         timestamp: new Date().toISOString(),
         resolved: false,
       });

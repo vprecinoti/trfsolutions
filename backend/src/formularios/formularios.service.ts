@@ -391,6 +391,31 @@ export class FormulariosService {
       pilarPontuacoes?: Record<string, unknown>;
     },
   ) {
+    return this.prisma.withTransientRetry(
+      () => this.completeOnce(id, userId, dadosContrato),
+      'formularios.complete',
+    );
+  }
+
+  private async completeOnce(
+    id: string,
+    userId: string,
+    dadosContrato?: {
+      cpf?: string;
+      rg?: string;
+      endereco?: string;
+      bairro?: string;
+      cep?: string;
+      cidade?: string;
+      estado?: string;
+      estadoCivil?: string;
+      profissao?: string;
+      valorContrato?: number;
+      formaPagamento?: string;
+      scoreFinal?: number;
+      pilarPontuacoes?: Record<string, unknown>;
+    },
+  ) {
     const formulario = await this.findOne(id, userId);
 
     if (!formulario.clienteNome || !formulario.clienteEmail) {

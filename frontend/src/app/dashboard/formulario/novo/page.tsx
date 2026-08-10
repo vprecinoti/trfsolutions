@@ -46,6 +46,44 @@ import {
 } from "@/lib/scoring";
 import type { ResultadoGeral } from "@/lib/scoring";
 
+const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+interface RequestErrorLike {
+  message?: string;
+  stack?: string;
+  response?: {
+    status?: number;
+    data?: { message?: string };
+  };
+}
+
+const asRequestError = (error: unknown) => error as RequestErrorLike;
+
+const isTransientRequestError = (error: unknown) => {
+  const requestError = asRequestError(error);
+  const status = requestError.response?.status;
+  return !requestError.response || (status !== undefined && TRANSIENT_HTTP_STATUSES.has(status));
+};
+
+async function retryTransientRequest<T>(
+  operation: () => Promise<T>,
+  maxAttempts = 3,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (!isTransientRequestError(error) || attempt === maxAttempts) throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 500 * Math.pow(2, attempt - 1)),
+      );
+    }
+  }
+  throw lastError;
+}
+
 // Tipos
 interface Objetivo {
   id: string;
@@ -1384,11 +1422,13 @@ function FormularioNovoContent() {
     while (saveInFlightRef.current) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    const updated = await updateFormulario(formularioId, {
-      ...payload,
-      expectedVersion: serverVersionRef.current,
-      clientSaveId,
-    }, "manual");
+    const updated = await retryTransientRequest(() =>
+      updateFormulario(formularioId, {
+        ...payload,
+        expectedVersion: serverVersionRef.current,
+        clientSaveId,
+      }, "manual"),
+    );
     serverVersionRef.current = updated.version;
     await markDurableDraftSynced(formularioId, clientSaveId, updated.version);
     markBackupSynced(formularioId);
@@ -1931,20 +1971,34 @@ function FormularioNovoContent() {
       await syncBeforeCriticalAction();
       
       // Depois completa - inclui scoreFinal e pilarPontuacoes
-      await completeFormulario(formularioId, {
-        scoreFinal: resultadoGeral.media,
-        pilarPontuacoes: {
-          media: resultadoGeral.media,
-          faixa: resultadoGeral.faixa,
-          pilares: resultadoGeral.pilares,
-        },
-      });
+      await retryTransientRequest(() =>
+        completeFormulario(formularioId, {
+          scoreFinal: resultadoGeral.media,
+          pilarPontuacoes: {
+            media: resultadoGeral.media,
+            faixa: resultadoGeral.faixa,
+            pilares: resultadoGeral.pilares,
+          },
+        }),
+      );
 
       alert("Formulário finalizado com sucesso! Cliente adicionado à sua lista.");
       router.push("/dashboard/clientes");
     } catch (err) {
       console.error("Erro ao finalizar:", err);
-      alert("Erro ao finalizar formulário");
+      const error = asRequestError(err);
+      void logFrontendError({
+        formularioId,
+        errorType: "formulario-finalization-failed",
+        errorMessage: error?.response?.data?.message || error?.message || "Falha ao finalizar formulário",
+        errorStack: error?.stack,
+        payload: {
+          status: error?.response?.status,
+          online: typeof navigator !== "undefined" ? navigator.onLine : undefined,
+        },
+        url: typeof window !== "undefined" ? window.location.href : undefined,
+      });
+      alert("Não foi possível finalizar agora. Todo o formulário continua salvo. Aguarde alguns segundos e tente novamente.");
     } finally {
       setSaving(false);
     }
@@ -1966,20 +2020,33 @@ function FormularioNovoContent() {
     try {
       setGerandoPdf(true);
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import("html2canvas"),
+        import("html2canvas-pro"),
         import("jspdf"),
       ]);
 
-      // Renderiza o DOM em canvas (alta resolução)
+      // Mantém boa resolução sem estourar a memória em relatórios muito longos.
+      const contentWidth = Math.max(el.scrollWidth, 1);
+      const contentHeight = Math.max(el.scrollHeight, 1);
+      const maxCanvasPixels = 24_000_000;
+      const safeScale = Math.min(
+        1.75,
+        Math.max(1, Math.sqrt(maxCanvasPixels / (contentWidth * contentHeight))),
+      );
+
       const canvas = await html2canvas(el, {
         backgroundColor: "#0f172a", // slate-900
-        scale: 2,
+        scale: safeScale,
         useCORS: true,
         logging: false,
-        windowWidth: el.scrollWidth,
+        windowWidth: contentWidth,
+        windowHeight: contentHeight,
       });
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.92);
+      if (!canvas.width || !canvas.height) {
+        throw new Error("O relatório gerou uma imagem vazia");
+      }
+
+      const imgData = canvas.toDataURL("image/jpeg", 0.88);
 
       // Layout PDF A4 retrato: 210 x 297 mm
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -2012,7 +2079,19 @@ function FormularioNovoContent() {
       pdf.save(nomeArquivo);
     } catch (err) {
       console.error("Erro ao gerar PDF:", err);
-      alert("Erro ao gerar o PDF. Tente novamente.");
+      const error = err as Error;
+      void logFrontendError({
+        formularioId: formularioId || undefined,
+        errorType: "report-pdf-generation-failed",
+        errorMessage: error?.message || "Falha ao gerar o PDF",
+        errorStack: error?.stack,
+        payload: {
+          browser: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
+          online: typeof navigator !== "undefined" ? navigator.onLine : undefined,
+        },
+        url: typeof window !== "undefined" ? window.location.href : undefined,
+      });
+      alert("Não foi possível baixar o PDF neste momento. O formulário e o relatório continuam salvos; tente novamente.");
     } finally {
       setGerandoPdf(false);
     }
