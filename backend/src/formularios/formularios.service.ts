@@ -130,9 +130,15 @@ export class FormulariosService {
   ) {
     const existing = await this.findOne(id, userId, userRole);
     const { expectedVersion, clientSaveId, ...formData } = dto;
+    // O DTO de auto-save não aceita leadId. O vínculo com cliente é decidido
+    // exclusivamente no servidor.
+    const shouldTryAutoLink =
+      !existing.leadId &&
+      typeof (formData.clienteEmail || existing.clienteEmail) === 'string' &&
+      Boolean((formData.clienteEmail || existing.clienteEmail)?.trim());
 
     if (clientSaveId && existing.lastClientSaveId === clientSaveId) {
-      return existing;
+      return shouldTryAutoLink ? this.tryAutoLinkByEmail(existing) : existing;
     }
 
     const canonicalPayload = this.snapshotPayload({ ...existing, ...formData });
@@ -154,10 +160,10 @@ export class FormulariosService {
       contentHash === existing.contentHash &&
       dto.status !== FormularioStatus.COMPLETO
     ) {
-      return existing;
+      return shouldTryAutoLink ? this.tryAutoLinkByEmail(existing) : existing;
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updatedRows = await tx.formulario.updateMany({
         where: {
           id,
@@ -241,6 +247,89 @@ export class FormulariosService {
 
       return updated;
     });
+
+    return shouldTryAutoLink ? this.tryAutoLinkByEmail(updated) : updated;
+  }
+
+  /**
+   * Formulários iniciados pela página geral não recebem leadId na criação.
+   * Quando o e-mail digitado corresponde a exatamente um cliente do mesmo
+   * responsável, vinculamos os registros sem depender de nome/acentuação.
+   * Uma falha ou ambiguidade aqui nunca pode impedir o salvamento do formulário.
+   */
+  private async tryAutoLinkByEmail(formulario: {
+    id: string;
+    userId: string;
+    leadId: string | null;
+    clienteEmail: string | null;
+  }) {
+    const email = formulario.clienteEmail?.trim();
+    if (!email || formulario.leadId) return formulario;
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const candidates = await tx.lead.findMany({
+          where: {
+            userId: formulario.userId,
+            email: { equals: email, mode: 'insensitive' },
+          },
+          take: 2,
+          select: {
+            id: true,
+            formulario: { select: { id: true } },
+          },
+        });
+
+        if (candidates.length !== 1) {
+          if (candidates.length > 1) {
+            console.warn(
+              JSON.stringify({
+                level: 'warn',
+                message: 'Vinculo automatico ignorado por email duplicado',
+                formularioId: formulario.id,
+                candidateCount: candidates.length,
+              }),
+            );
+          }
+          return formulario;
+        }
+
+        const candidate = candidates[0];
+        if (candidate.formulario && candidate.formulario.id !== formulario.id) {
+          return formulario;
+        }
+
+        const linked = await tx.formulario.update({
+          where: { id: formulario.id },
+          data: { leadId: candidate.id },
+          include: { lead: true },
+        });
+
+        console.log(
+          JSON.stringify({
+            level: 'info',
+            message: 'Formulario associado automaticamente ao cliente',
+            formularioId: formulario.id,
+            leadId: candidate.id,
+            match: 'email',
+          }),
+        );
+        return linked;
+      });
+    } catch (error) {
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          message: 'Falha nao bloqueante ao associar formulario ao cliente',
+          formularioId: formulario.id,
+          prismaCode:
+            typeof error === 'object' && error !== null && 'code' in error
+              ? String((error as { code?: unknown }).code || '')
+              : undefined,
+        }),
+      );
+      return formulario;
+    }
   }
 
   private snapshotPayload(formulario: any) {
