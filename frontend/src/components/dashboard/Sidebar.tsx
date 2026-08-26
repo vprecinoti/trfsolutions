@@ -155,13 +155,13 @@ export function Sidebar() {
       <div className={`p-6 ${isCollapsed ? "flex justify-center" : ""}`}>
         <Link href="/dashboard" className={`flex items-center ${isCollapsed ? "justify-center" : "gap-3"}`}>
           <Image
-            src="/logowhite.svg"
+            src="/white.png"
             alt="TRF Logo"
-            width={85}
-            height={48}
+            width={120}
+            height={43}
             priority
             loading="eager"
-            className={`object-contain h-auto cursor-pointer hover:opacity-80 transition-opacity ${isCollapsed ? "w-9" : "w-[85px]"}`}
+            className={`object-contain h-auto cursor-pointer hover:opacity-80 transition-opacity ${isCollapsed ? "w-9" : "w-[100px]"}`}
           />
         </Link>
       </div>
@@ -224,13 +224,13 @@ export function Sidebar() {
       <div className="p-6">
         <Link href="/dashboard" className="flex items-center gap-3">
           <Image
-            src="/logowhite.svg"
+            src="/white.png"
             alt="TRF Logo"
-            width={85}
-            height={48}
+            width={120}
+            height={43}
             priority
             loading="eager"
-            className="w-[85px] h-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
+            className="w-[100px] h-auto object-contain cursor-pointer hover:opacity-80 transition-opacity"
           />
         </Link>
       </div>

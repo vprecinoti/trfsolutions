@@ -192,13 +192,13 @@ export default function RegisterPage() {
             {/* Logo TRF */}
             <div className="mb-8">
               <Image 
-                src="/logowhite.svg"
+                src="/white.png"
                 alt="TRF Logo" 
-                width={120}
-                height={68}
+                width={150}
+                height={54}
                 priority
                 loading="eager"
-                className="w-[120px] h-auto drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]"
+                className="w-[140px] h-auto object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]"
               />
             </div>
 

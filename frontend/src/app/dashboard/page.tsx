@@ -130,11 +130,11 @@ export default function DashboardPage() {
           {/* Logo and Date */}
           <div className="flex flex-col items-start md:items-end md:mb-2">
             <Image
-              src="/logowhite.svg"
+              src="/white.png"
               alt="TRF Logo"
-              width={130}
-              height={74}
-              className="mb-4 object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] w-[70px] h-auto md:w-[112px]"
+              width={140}
+              height={50}
+              className="mb-4 object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] w-[85px] h-auto md:w-[130px]"
               priority
               loading="eager"
             />
