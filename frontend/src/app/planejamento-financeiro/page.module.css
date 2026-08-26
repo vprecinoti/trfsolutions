@@ -5,6 +5,8 @@
   --blue: #0052e2;
   --blue-hover: #1265f1;
   --blue-light: #3a8dff;
+  --blue-subtle: #eff6ff;
+  --blue-border: #bfdbfe;
   --cyan: #00d2ff;
   --whatsapp: #25d366;
   --whatsapp-hover: #20ba59;
@@ -13,8 +15,11 @@
   --ink-light: #1e293b;
   --muted: #526079;
   --muted-light: #8998b1;
-  --line: #dce4ef;
+  --line: #e2e8f0;
+  --line-subtle: #dce4ef;
   --line-dark: rgba(255, 255, 255, 0.1);
+  --bg-light: #f8fafc;
+  --bg-subtle: #f1f5f9;
   color: var(--ink);
   background: #fff;
   overflow-x: hidden;
@@ -53,7 +58,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 13px 20px;
+  padding: 13px 22px;
   background: var(--whatsapp);
   color: #fff;
   font-weight: 700;
@@ -116,7 +121,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .brand {
@@ -130,7 +135,7 @@
 }
 
 .brandLogo {
-  width: 100px;
+  width: 105px;
   height: auto;
   object-fit: contain;
 }
@@ -140,7 +145,7 @@
   font-weight: 800;
   letter-spacing: 0.22em;
   font-size: 0.78rem;
-  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
   padding-left: 12px;
 }
 
@@ -155,9 +160,9 @@
   align-items: center;
   gap: 8px;
   padding: 10px 18px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #fff;
   font-size: 0.84rem;
   font-weight: 650;
@@ -189,11 +194,11 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
-  padding: 16px 26px;
+  padding: 16px 28px;
   font-size: 1rem;
   line-height: 1.2;
   transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
-  box-shadow: 0 8px 24px rgba(0, 82, 226, 0.3);
+  box-shadow: 0 8px 24px rgba(0, 82, 226, 0.28);
 }
 
 .primaryButton:hover,
@@ -201,7 +206,7 @@
 .formSubmit:hover {
   background: var(--blue-hover);
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(0, 82, 226, 0.4);
+  box-shadow: 0 14px 32px rgba(0, 82, 226, 0.38);
 }
 
 .whatsappPrimaryBtn {
@@ -222,9 +227,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 16px 22px;
+  padding: 16px 24px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #fff;
   background: transparent;
   font: inherit;
@@ -235,7 +240,7 @@
 }
 
 .secondaryButton:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.45);
   transform: translateY(-2px);
 }
@@ -250,8 +255,8 @@
   align-items: center;
   padding: 142px 0 88px;
   background:
-    radial-gradient(circle at 82% 48%, rgba(0, 82, 226, 0.25), transparent 32%),
-    radial-gradient(circle at 18% 22%, rgba(0, 210, 255, 0.08), transparent 30%),
+    radial-gradient(circle at 82% 48%, rgba(0, 82, 226, 0.28), transparent 35%),
+    radial-gradient(circle at 18% 22%, rgba(0, 210, 255, 0.1), transparent 30%),
     linear-gradient(135deg, var(--navy) 0%, #07102b 55%, #0b1c43 100%);
   color: #fff;
 }
@@ -269,11 +274,11 @@
 
 .heroGlow {
   position: absolute;
-  width: 500px;
-  height: 500px;
+  width: 520px;
+  height: 520px;
   top: 10%;
   right: -200px;
-  background: rgba(0, 210, 255, 0.16);
+  background: rgba(0, 210, 255, 0.18);
   filter: blur(120px);
   border-radius: 50%;
   pointer-events: none;
@@ -291,16 +296,17 @@
 .eyebrow,
 .blueEyebrow {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   line-height: 1.4;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   font-weight: 700;
-  color: var(--cyan);
+  color: var(--blue);
+  text-transform: uppercase;
   margin: 0 0 16px;
 }
 
-.blueEyebrow {
-  color: var(--blue);
+.eyebrowLight {
+  color: var(--cyan);
 }
 
 .heroCopy h1 {
@@ -340,8 +346,8 @@
   gap: 10px;
   color: #00d2ff;
   background: rgba(0, 210, 255, 0.08);
-  border: 1px solid rgba(0, 210, 255, 0.2);
-  padding: 10px 16px;
+  border: 1px solid rgba(0, 210, 255, 0.22);
+  padding: 10px 18px;
   border-radius: 30px;
   margin-top: 30px;
   font-size: 0.92rem;
@@ -395,6 +401,7 @@
   font-size: 1.85rem;
   letter-spacing: -0.035em;
   color: var(--ink);
+  font-weight: 800;
 }
 
 .heroFormCard > p:not(.formKicker):not(.heroFormError) {
@@ -508,11 +515,11 @@
 }
 
 /* ==========================================================================
-   SECTION COMMON
+   SECTION COMMON (TYPOGRAPHY MATCHING SCREENSHOT)
    ========================================================================== */
 .sectionHeaderCenter {
   text-align: center;
-  max-width: 820px;
+  max-width: 840px;
   margin: 0 auto 58px;
 }
 
@@ -533,7 +540,7 @@
 }
 
 .sectionIntro {
-  max-width: 740px;
+  max-width: 760px;
   margin-bottom: 52px;
 }
 
@@ -575,22 +582,14 @@
 }
 
 /* ==========================================================================
-   2. O CHOQUE DE REALIDADE (Dados)
+   2. O CHOQUE DE REALIDADE (Dados) - HARMONIZED LIGHT THEME
    ========================================================================== */
 .dataSection {
   padding: 118px 0;
-  background: #09132e;
-  color: #fff;
+  background: var(--bg-light);
+  color: var(--ink);
   position: relative;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.dataSection .sectionHeaderCenter h2 {
-  color: #fff;
-}
-
-.dataSection .sectionLead {
-  color: #92a3bc;
+  border-bottom: 1px solid var(--line);
 }
 
 .statsGrid {
@@ -600,18 +599,19 @@
 }
 
 .statCard {
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #fff;
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 38px 30px;
   position: relative;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
   transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
 }
 
 .statCard:hover {
   transform: translateY(-5px);
-  border-color: rgba(0, 210, 255, 0.4);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+  border-color: #93c5fd;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
 }
 
 .statNumberWrap {
@@ -622,66 +622,67 @@
 }
 
 .statNumber {
-  font-size: 3.8rem;
+  font-size: 3.6rem;
   font-weight: 900;
   line-height: 1;
-  color: var(--cyan);
+  color: var(--blue);
   letter-spacing: -0.05em;
 }
 
 .statBadge {
-  background: rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
+  background: #fef2f2;
+  color: #dc2626;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 12px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  border: 1px solid #fecaca;
 }
 
 .statTitle {
-  font-size: 1.22rem;
+  font-size: 1.2rem;
   font-weight: 700;
   margin: 0 0 10px;
-  color: #fff;
+  color: var(--ink);
 }
 
 .statText {
-  color: #94a3b8;
+  color: var(--muted);
   font-size: 0.95rem;
   line-height: 1.65;
   margin: 0;
 }
 
 .quoteBridgeBox {
-  margin-top: 58px;
-  padding: 38px 40px;
-  background: linear-gradient(135deg, rgba(0, 82, 226, 0.18) 0%, rgba(0, 210, 255, 0.08) 100%);
-  border: 1px solid rgba(0, 210, 255, 0.25);
+  margin-top: 52px;
+  padding: 36px 40px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border: 1px solid var(--blue-border);
   border-radius: 16px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 22px;
 }
 
 .quoteBridgeText {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--ink);
   margin: 0;
   font-style: italic;
 }
 
 /* ==========================================================================
-   3. O DESAFIO (Diagnóstico)
+   3. O DESAFIO (Diagnóstico) - HARMONIZED LIGHT THEME
    ========================================================================== */
 .challengesSection {
   padding: 118px 0;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
 }
 
 .challengesGrid {
@@ -692,18 +693,19 @@
 
 .challengeCard {
   background: #fff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 14px;
   padding: 32px 24px;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
   transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
 }
 
 .challengeCard:hover {
   transform: translateY(-4px);
   box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
-  border-color: #cbd5e1;
+  border-color: #93c5fd;
 }
 
 .challengeCardHighlight {
@@ -742,20 +744,13 @@
 }
 
 /* ==========================================================================
-   4. FILOSOFIA TRF (Mentalidade)
+   4. FILOSOFIA TRF (Mentalidade) - HARMONIZED LIGHT THEME
    ========================================================================== */
 .philosophySection {
   padding: 118px 0;
-  background: #060c22;
-  color: #fff;
-}
-
-.philosophySection .sectionHeaderCenter h2 {
-  color: #fff;
-}
-
-.philosophySection .sectionLead {
-  color: #92a3bc;
+  background: var(--bg-subtle);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
 }
 
 .philosophyGrid {
@@ -765,81 +760,82 @@
 }
 
 .philosophyCard {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #fff;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 40px 32px;
+  padding: 38px 32px;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: transform 200ms ease, border-color 200ms ease;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
 }
 
 .philosophyCard:hover {
   transform: translateY(-4px);
-  border-color: rgba(0, 82, 226, 0.5);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: #93c5fd;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
 }
 
 .philosophyQuoteIcon {
-  color: var(--blue-light);
+  color: var(--blue);
   margin-bottom: 20px;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .philosophyPhrase {
-  font-size: 1.25rem;
+  font-size: 1.22rem;
   font-weight: 700;
   line-height: 1.5;
-  color: #fff;
+  color: var(--ink);
   margin: 0 0 20px;
 }
 
 .philosophyDetail {
-  color: #8da0bc;
+  color: var(--muted);
   font-size: 0.88rem;
   line-height: 1.6;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #f1f5f9;
   padding-top: 16px;
 }
 
 /* ==========================================================================
-   5. NOSSA ENTREGA (Pilares com Acordeons)
+   5. NOSSA ENTREGA (Pilares com Acordeons) - HARMONIZED LIGHT THEME
    ========================================================================== */
 .pillarsSection {
   padding: 120px 0;
-  background: #0a1430;
-  color: #fff;
+  background: #fff;
+  color: var(--ink);
   position: relative;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .accordionContainer {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   max-width: 980px;
   margin: 0 auto;
 }
 
 .accordionItem {
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   overflow: hidden;
-  transition: background 180ms ease, border-color 180ms ease;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.03);
+  transition: all 200ms ease;
 }
 
 .accordionItem:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
 .accordionItemOpen {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(0, 210, 255, 0.4);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
+  background: #fff;
+  border-color: #93c5fd;
+  box-shadow: 0 16px 36px rgba(0, 82, 226, 0.08);
 }
 
 .accordionHeader {
@@ -850,7 +846,7 @@
   align-items: center;
   background: transparent;
   border: 0;
-  color: #fff;
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -864,9 +860,9 @@
 
 .accordionNumber {
   font-family: ui-monospace, monospace;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 800;
-  color: var(--cyan);
+  color: var(--blue);
   letter-spacing: 0.1em;
 }
 
@@ -874,22 +870,27 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: rgba(0, 82, 226, 0.2);
-  color: var(--blue-light);
+  background: #eff6ff;
+  color: var(--blue);
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+
+.accordionItemOpen .accordionIconBadge {
+  background: var(--blue);
+  color: #fff;
 }
 
 .accordionHeading {
   font-size: 1.15rem;
   font-weight: 700;
   margin: 0 0 4px;
-  color: #fff;
+  color: var(--ink);
 }
 
 .accordionSummary {
-  color: #8da0bc;
+  color: var(--muted);
   font-size: 0.88rem;
   margin: 0;
   line-height: 1.45;
@@ -899,14 +900,19 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
+  background: #f1f5f9;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  color: var(--blue);
+}
+
+.accordionItemOpen .accordionChevronWrap {
+  background: #eff6ff;
 }
 
 .accordionChevron {
-  color: var(--cyan);
+  color: var(--blue);
   transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -936,7 +942,7 @@
   margin: 0;
   display: grid;
   gap: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid #f1f5f9;
   padding-top: 18px;
 }
 
@@ -944,13 +950,13 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  color: #cbd5e1;
+  color: #334155;
   font-size: 0.92rem;
   line-height: 1.6;
 }
 
 .accordionList svg {
-  color: var(--cyan);
+  color: var(--blue);
   margin-top: 3px;
   flex-shrink: 0;
 }
@@ -965,8 +971,8 @@
    ========================================================================== */
 .testimonialsSection {
   padding: 120px 0;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--bg-light);
+  border-bottom: 1px solid var(--line);
 }
 
 .testimonialsGrid {
@@ -977,20 +983,20 @@
 
 .testimonialCard {
   background: #fff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 34px 28px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
   transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
 }
 
 .testimonialCard:hover {
   transform: translateY(-4px);
   box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
-  border-color: #cbd5e1;
+  border-color: #93c5fd;
 }
 
 .testimonialCardTop {
@@ -1041,7 +1047,7 @@
   padding-top: 16px;
   color: #64748b;
   font-size: 0.84rem;
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .authorAvatar {
@@ -1060,12 +1066,12 @@
 }
 
 /* ==========================================================================
-   7. SOBRE (Autoridade)
+   7. SOBRE (Autoridade - EXACT AS USER SCREENSHOT)
    ========================================================================== */
 .profileSection {
   padding: 120px 0;
-  background: #f1f5f9;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--line);
 }
 
 .profileGrid {
@@ -1135,6 +1141,7 @@
   letter-spacing: -0.04em;
   margin: 0 0 20px;
   color: var(--ink);
+  font-weight: 800;
 }
 
 .profileQuote {
@@ -1148,6 +1155,7 @@
   color: var(--ink);
   line-height: 1.55;
   font-style: italic;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
 }
 
 .profileBioText p {
@@ -1160,21 +1168,22 @@
 .statsCounters {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 24px;
 }
 
 .counterBox {
   background: #fff;
-  border: 1px solid #dce4ef;
-  border-radius: 10px;
-  padding: 18px 16px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 12px;
+  padding: 20px 16px;
   text-align: center;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
 }
 
 .counterBox strong {
   display: block;
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 800;
   color: var(--blue);
   margin-bottom: 4px;
@@ -1194,7 +1203,7 @@
 }
 
 .credentials span {
-  min-height: 58px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1212,7 +1221,7 @@
 }
 
 .profileClosingBox {
-  margin-top: 26px;
+  margin-top: 24px;
   padding: 16px 20px;
   background: #e2e8f0;
   border-radius: 8px;
@@ -1335,6 +1344,7 @@
   line-height: 1.15;
   letter-spacing: -0.04em;
   margin: 0 0 16px;
+  color: #fff;
 }
 
 .faqSubtitle {

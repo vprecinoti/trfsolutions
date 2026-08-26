@@ -611,7 +611,7 @@ export default function LandingPage() {
       <section className={styles.dataSection} id="dados">
         <div className={styles.container}>
           <div className={styles.sectionHeaderCenter}>
-            <p className={styles.eyebrow}>O CHOQUE DE REALIDADE</p>
+            <p className={styles.blueEyebrow}>O CHOQUE DE REALIDADE</p>
             <h2>A maioria das pessoas está caminhando no escuro. Onde você está?</h2>
             <p className={styles.sectionLead}>
               Estatísticas mostram que a falta de planejamento estruturado compromete o futuro da esmagadora maioria dos brasileiros.
@@ -679,7 +679,7 @@ export default function LandingPage() {
       <section className={styles.philosophySection}>
         <div className={styles.container}>
           <div className={styles.sectionHeaderCenter}>
-            <p className={styles.eyebrow}>FILOSOFIA TRF</p>
+            <p className={styles.blueEyebrow}>FILOSOFIA TRF</p>
             <h2>O nosso norte é a sua tranquilidade.</h2>
             <p className={styles.sectionLead}>
               Princípios inegociáveis para quem busca liberdade financeira sustentável e paz de espírito.
@@ -701,8 +701,8 @@ export default function LandingPage() {
       {/* 5. NOSSA ENTREGA (Pilares com Acordeons) */}
       <section className={styles.pillarsSection} id="pilares">
         <div className={styles.container}>
-          <div className={styles.sectionIntroDark}>
-            <p className={styles.eyebrow}>NOSSA ENTREGA</p>
+          <div className={styles.sectionIntro}>
+            <p className={styles.blueEyebrow}>METODOLOGIA 360º</p>
             <h2>O ecossistema 360º de gestão patrimonial.</h2>
             <p>
               Uma metodologia consultiva completa estruturada em 6 macro pilares. Clique em cada pilar para explorar o detalhamento técnico.
