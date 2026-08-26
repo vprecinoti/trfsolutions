@@ -61,7 +61,7 @@
   padding: 13px 22px;
   background: var(--whatsapp);
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.92rem;
   border-radius: 50px;
   box-shadow: 0 10px 28px rgba(37, 211, 102, 0.45);
@@ -142,7 +142,7 @@
 
 .brandText {
   color: #fff;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.22em;
   font-size: 0.78rem;
   border-left: 1px solid rgba(255, 255, 255, 0.25);
@@ -165,7 +165,7 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: #fff;
   font-size: 0.84rem;
-  font-weight: 650;
+  font-weight: 500;
   transition: all 180ms ease;
   backdrop-filter: blur(8px);
 }
@@ -192,7 +192,7 @@
   background: var(--blue);
   color: #fff;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   padding: 16px 28px;
   font-size: 1rem;
@@ -233,7 +233,7 @@
   color: #fff;
   background: transparent;
   font: inherit;
-  font-weight: 650;
+  font-weight: 500;
   font-size: 0.95rem;
   cursor: pointer;
   transition: all 180ms ease;
@@ -315,11 +315,12 @@
   letter-spacing: -0.045em;
   max-width: 780px;
   margin: 0;
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .heroCopy h1 span {
   color: var(--blue-light);
+  font-weight: 400;
   background: linear-gradient(135deg, #7db5ff 0%, #3a8dff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -331,6 +332,7 @@
   color: #b8c6dc;
   font-size: 1.1rem;
   line-height: 1.75;
+  font-weight: 400;
 }
 
 .heroActions {
@@ -351,7 +353,7 @@
   border-radius: 30px;
   margin-top: 30px;
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 500;
   backdrop-filter: blur(8px);
 }
 
@@ -390,7 +392,7 @@
 .heroFormBadge {
   background: #eef4ff;
   color: var(--blue);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.75rem;
   padding: 4px 10px;
   border-radius: 20px;
@@ -401,7 +403,7 @@
   font-size: 1.85rem;
   letter-spacing: -0.035em;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .heroFormCard > p:not(.formKicker):not(.heroFormError) {
@@ -409,6 +411,7 @@
   color: var(--muted);
   line-height: 1.5;
   font-size: 0.88rem;
+  font-weight: 400;
 }
 
 .heroFormCard label {
@@ -416,7 +419,7 @@
   gap: 6px;
   color: #344155;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .heroFormCard input {
@@ -426,7 +429,7 @@
   color: #172033;
   background: #fbfcfe;
   padding: 12px 14px;
-  font: 500 0.92rem/1.4 inherit;
+  font: 400 0.92rem/1.4 inherit;
   outline: none;
   transition: border 160ms ease, box-shadow 160ms ease;
 }
@@ -499,6 +502,7 @@
   display: block;
   color: #fff;
   font-size: 0.98rem;
+  font-weight: 500;
   margin-bottom: 2px;
 }
 
@@ -506,6 +510,7 @@
   display: block;
   color: #8b9bb2;
   font-size: 0.8rem;
+  font-weight: 400;
 }
 
 .trustGrid svg {
@@ -515,7 +520,7 @@
 }
 
 /* ==========================================================================
-   SECTION COMMON (TYPOGRAPHY MATCHING SCREENSHOT)
+   SECTION COMMON (ALL HEADINGS IN INTER 400)
    ========================================================================== */
 .sectionHeaderCenter {
   text-align: center;
@@ -529,7 +534,7 @@
   letter-spacing: -0.04em;
   margin: 0;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .sectionLead {
@@ -537,6 +542,7 @@
   line-height: 1.75;
   font-size: 1.08rem;
   margin: 18px 0 0;
+  font-weight: 400;
 }
 
 .sectionIntro {
@@ -550,7 +556,7 @@
   letter-spacing: -0.04em;
   margin: 0;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .sectionIntro > p:last-child {
@@ -558,6 +564,7 @@
   line-height: 1.75;
   font-size: 1.08rem;
   margin: 18px 0 0;
+  font-weight: 400;
 }
 
 .sectionIntroDark {
@@ -571,7 +578,7 @@
   letter-spacing: -0.04em;
   margin: 0;
   color: #fff;
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .sectionIntroDark > p:last-child {
@@ -579,10 +586,11 @@
   line-height: 1.75;
   font-size: 1.08rem;
   margin: 18px 0 0;
+  font-weight: 400;
 }
 
 /* ==========================================================================
-   2. O CHOQUE DE REALIDADE (Dados) - HARMONIZED LIGHT THEME
+   2. O CHOQUE DE REALIDADE (Dados)
    ========================================================================== */
 .dataSection {
   padding: 118px 0;
@@ -623,7 +631,7 @@
 
 .statNumber {
   font-size: 3.6rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   color: var(--blue);
   letter-spacing: -0.05em;
@@ -633,7 +641,7 @@
   background: #fef2f2;
   color: #dc2626;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 4px 10px;
   border-radius: 12px;
   text-transform: uppercase;
@@ -643,7 +651,7 @@
 
 .statTitle {
   font-size: 1.2rem;
-  font-weight: 700;
+  font-weight: 600;
   margin: 0 0 10px;
   color: var(--ink);
 }
@@ -653,6 +661,7 @@
   font-size: 0.95rem;
   line-height: 1.65;
   margin: 0;
+  font-weight: 400;
 }
 
 .quoteBridgeBox {
@@ -670,14 +679,14 @@
 
 .quoteBridgeText {
   font-size: 1.3rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--ink);
   margin: 0;
   font-style: italic;
 }
 
 /* ==========================================================================
-   3. O DESAFIO (Diagnóstico) - HARMONIZED LIGHT THEME
+   3. O DESAFIO (Diagnóstico)
    ========================================================================== */
 .challengesSection {
   padding: 118px 0;
@@ -731,7 +740,7 @@
 
 .challengeCard h3 {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 600;
   margin: 0 0 12px;
   color: var(--ink);
 }
@@ -741,10 +750,11 @@
   font-size: 0.92rem;
   line-height: 1.65;
   margin: 0;
+  font-weight: 400;
 }
 
 /* ==========================================================================
-   4. FILOSOFIA TRF (Mentalidade) - HARMONIZED LIGHT THEME
+   4. FILOSOFIA TRF (Mentalidade)
    ========================================================================== */
 .philosophySection {
   padding: 118px 0;
@@ -786,7 +796,7 @@
 
 .philosophyPhrase {
   font-size: 1.22rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.5;
   color: var(--ink);
   margin: 0 0 20px;
@@ -798,10 +808,11 @@
   line-height: 1.6;
   border-top: 1px solid #f1f5f9;
   padding-top: 16px;
+  font-weight: 400;
 }
 
 /* ==========================================================================
-   5. NOSSA ENTREGA (Pilares com Acordeons) - HARMONIZED LIGHT THEME
+   5. NOSSA ENTREGA (Pilares com Acordeons)
    ========================================================================== */
 .pillarsSection {
   padding: 120px 0;
@@ -861,7 +872,7 @@
 .accordionNumber {
   font-family: ui-monospace, monospace;
   font-size: 0.9rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--blue);
   letter-spacing: 0.1em;
 }
@@ -884,7 +895,7 @@
 
 .accordionHeading {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 600;
   margin: 0 0 4px;
   color: var(--ink);
 }
@@ -894,6 +905,7 @@
   font-size: 0.88rem;
   margin: 0;
   line-height: 1.45;
+  font-weight: 400;
 }
 
 .accordionChevronWrap {
@@ -953,6 +965,7 @@
   color: #334155;
   font-size: 0.92rem;
   line-height: 1.6;
+  font-weight: 400;
 }
 
 .accordionList svg {
@@ -1010,7 +1023,7 @@
   background: #eff6ff;
   color: var(--blue);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 4px 10px;
   border-radius: 20px;
   text-transform: uppercase;
@@ -1029,11 +1042,12 @@
   line-height: 1.7;
   margin: 0 0 24px;
   font-style: normal;
+  font-weight: 400;
 }
 
 .highlightText {
   color: var(--blue);
-  font-weight: 800;
+  font-weight: 600;
   background: #eff6ff;
   padding: 1px 5px;
   border-radius: 4px;
@@ -1047,7 +1061,7 @@
   padding-top: 16px;
   color: #64748b;
   font-size: 0.84rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .authorAvatar {
@@ -1115,12 +1129,14 @@
 .portraitCaption strong {
   color: #fff;
   font-size: 1.22rem;
+  font-weight: 600;
   display: block;
 }
 
 .portraitCaption span {
   color: #94a3b8;
   font-size: 0.84rem;
+  font-weight: 400;
 }
 
 .badge {
@@ -1131,7 +1147,7 @@
   place-items: center;
   background: var(--blue);
   color: #fff;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.82rem;
 }
 
@@ -1141,7 +1157,7 @@
   letter-spacing: -0.04em;
   margin: 0 0 20px;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 400;
 }
 
 .profileQuote {
@@ -1151,7 +1167,7 @@
   background: #fff;
   border-radius: 0 8px 8px 0;
   font-size: 1.08rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--ink);
   line-height: 1.55;
   font-style: italic;
@@ -1163,6 +1179,7 @@
   font-size: 1.02rem;
   line-height: 1.8;
   margin: 0 0 24px;
+  font-weight: 400;
 }
 
 .statsCounters {
@@ -1184,7 +1201,7 @@
 .counterBox strong {
   display: block;
   font-size: 1.45rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--blue);
   margin-bottom: 4px;
 }
@@ -1193,7 +1210,7 @@
   display: block;
   font-size: 0.74rem;
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .credentials {
@@ -1214,6 +1231,11 @@
   font-size: 0.8rem;
   line-height: 1.35;
   background: #fff;
+  font-weight: 400;
+}
+
+.credentials span strong {
+  font-weight: 500;
 }
 
 .credentials svg {
@@ -1230,7 +1252,7 @@
 .profileClosing {
   margin: 0;
   color: #1e293b;
-  font-weight: 700;
+  font-weight: 500;
   font-size: 0.98rem;
   line-height: 1.6;
 }
@@ -1314,6 +1336,7 @@
 .technologyFeature h3 {
   margin: 0 0 5px;
   font-size: 1.05rem;
+  font-weight: 500;
 }
 
 .technologyFeature p {
@@ -1321,6 +1344,7 @@
   color: #8593aa;
   line-height: 1.55;
   font-size: 0.86rem;
+  font-weight: 400;
 }
 
 /* ==========================================================================
@@ -1345,12 +1369,14 @@
   letter-spacing: -0.04em;
   margin: 0 0 16px;
   color: #fff;
+  font-weight: 400;
 }
 
 .faqSubtitle {
   color: #8998b1;
   line-height: 1.75;
   font-size: 1.05rem;
+  font-weight: 400;
 }
 
 .faqList details {
@@ -1365,7 +1391,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  font-weight: 650;
+  font-weight: 500;
   font-size: 1.05rem;
 }
 
@@ -1389,6 +1415,7 @@
   margin: -4px 0 24px;
   max-width: 650px;
   font-size: 0.94rem;
+  font-weight: 400;
 }
 
 /* ==========================================================================
@@ -1432,6 +1459,7 @@
   letter-spacing: -0.04em;
   margin: 0 0 16px;
   color: #fff;
+  font-weight: 400;
 }
 
 .formCopyMicro {
@@ -1439,6 +1467,7 @@
   font-size: 1.05rem;
   line-height: 1.7;
   margin: 0 0 32px;
+  font-weight: 400;
 }
 
 .directWhatsappBox {
@@ -1452,7 +1481,7 @@
 .directWhatsappBox p {
   color: #e2e8f0;
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 500;
   margin: 0 0 16px;
 }
 
@@ -1469,6 +1498,7 @@
   color: #91a0b8;
   font-size: 0.84rem;
   line-height: 1.6;
+  font-weight: 400;
 }
 
 .privacyNote svg {
@@ -1525,7 +1555,7 @@
 }
 
 .stepHeader small {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .stepHeader .stepActive {
@@ -1563,6 +1593,7 @@
   margin: 0;
   font-size: 1.5rem;
   letter-spacing: -0.025em;
+  font-weight: 400;
 }
 
 .formStep label {
@@ -1570,13 +1601,13 @@
   gap: 7px;
   font-size: 0.78rem;
   color: #344155;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .formStep label em {
   color: #94a3b8;
   font-style: normal;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .formStep input,
@@ -1588,7 +1619,7 @@
   color: #172033;
   background: #fbfcfe;
   padding: 12px 14px;
-  font: 500 0.92rem/1.4 inherit;
+  font: 400 0.92rem/1.4 inherit;
   outline: none;
   transition: border 160ms ease, box-shadow 160ms ease;
 }
@@ -1615,7 +1646,7 @@
   grid-template-columns: 19px 1fr;
   align-items: start;
   gap: 10px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.55;
   color: #64748b;
 }
@@ -1709,6 +1740,7 @@
   color: var(--muted);
   line-height: 1.75;
   max-width: 450px;
+  font-weight: 400;
 }
 
 .successState .secondaryButton {
@@ -1737,6 +1769,7 @@
 
 .footerGrid p {
   margin: 0;
+  font-weight: 400;
 }
 
 .footerGrid p:last-child {
