@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import styles from "./page.module.css";
 
-const WHATSAPP_PHONE = process.env.NEXT_PUBLIC_WHATSAPP_PHONE || "5516997000000";
+const WHATSAPP_PHONE = process.env.NEXT_PUBLIC_WHATSAPP_PHONE || "5516997164180";
 
 const WHATSAPP_MESSAGES = {
   hero: "Olá Thiago, vi seu site e quero entender melhor como funciona o seu diagnóstico financeiro.",
