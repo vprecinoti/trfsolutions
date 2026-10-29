@@ -46,6 +46,7 @@ import {
 } from "@/lib/scoring";
 import type { ResultadoGeral } from "@/lib/scoring";
 import { useAuthStore } from "@/store/auth";
+import { atualizarSubcategoriasGasto, calcularResumoGastos } from "@/lib/orcamento";
 
 const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
@@ -499,13 +500,15 @@ const regimesTrabalho = [
 ];
 
 // Funções auxiliares para formatação
+const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+
 const formatCurrency = (value: string | number): string => {
   // Se for número, formata diretamente
   if (typeof value === "number") {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(value);
+    return formatadorMoeda.format(value);
   }
   
   // Remove tudo que não é número
@@ -514,17 +517,11 @@ const formatCurrency = (value: string | number): string => {
   
   // Converte para número e formata como moeda brasileira
   const amount = Number(numbers) / 100;
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(amount);
+  return formatadorMoeda.format(amount);
 };
 
 const formatCurrencyNumber = (value: number): string => {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(value);
+  return formatadorMoeda.format(value);
 };
 
 const formatDate = (value: string): string => {
@@ -1255,13 +1252,20 @@ function FormularioNovoContent() {
     return local;
   }, [buildPayload, formularioId, clienteIdFromUrl]);
 
+  // A fila deve sempre ler a edição mais recente, inclusive quando uma resposta
+  // de rede iniciada em um render anterior acaba de chegar.
+  const persistLocallyRef = useRef(persistLocally);
+  useEffect(() => {
+    persistLocallyRef.current = persistLocally;
+  }, [persistLocally]);
+
   // Salva a versão mais nova, serializando requisições para impedir respostas fora de ordem.
   const autoSave = useCallback(async (
     _retryCount = 0,
     source: "auto-save" | "manual" | "step" | "recovery" = "auto-save",
   ) => {
-    const local = await persistLocally();
-    if (!formularioId || !local) return;
+    const local = await persistLocallyRef.current();
+    if (!formularioId || !local || !dirtyRef.current) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setSaveError(null);
       return;
@@ -1288,8 +1292,8 @@ function FormularioNovoContent() {
           serverVersionRef.current = updated.version;
           serverUpdatedAtRef.current = new Date(updated.updatedAt).getTime();
           await markDurableDraftSynced(formularioId, local.clientSaveId, updated.version);
-          markBackupSynced(formularioId);
           if (latestLocalRef.current?.clientSaveId === local.clientSaveId) {
+            markBackupSynced(formularioId);
             dirtyRef.current = false;
           } else {
             saveQueuedRef.current = true;
@@ -1352,7 +1356,7 @@ function FormularioNovoContent() {
         window.setTimeout(() => autoSave(0, "auto-save"), 0);
       }
     }
-  }, [formularioId, persistLocally]);
+  }, [formularioId]);
 
   // Cópia local quase imediata; não depende da internet nem espera o usuário parar de digitar.
   useEffect(() => {
@@ -1366,7 +1370,7 @@ function FormularioNovoContent() {
     if (loading || !recoveryChecked || pendingBackup) return;
     const timer = window.setTimeout(() => { void autoSave(0, "auto-save"); }, 4000);
     return () => window.clearTimeout(timer);
-  }, [autoSave, loading, recoveryChecked, pendingBackup]);
+  }, [autoSave, persistLocally, loading, recoveryChecked, pendingBackup]);
 
   // Em reuniões longas com digitação contínua, nunca passa de 15 s sem tentar a nuvem.
   useEffect(() => {
@@ -1455,7 +1459,9 @@ function FormularioNovoContent() {
           return;
         }
 
-        // SEMPRE salvar localmente antes de tentar beacon
+        // A mesma versão já está protegida localmente. Regravá-la ao fechar
+        // criaria um backup "novo" não sincronizado, mesmo após sucesso na nuvem.
+        if (latestLocalRef.current?.serialized === JSON.stringify(payload)) return;
         saveLocalBackup(formularioId, payload);
 
       } catch {
@@ -1675,7 +1681,7 @@ function FormularioNovoContent() {
         const newSubcategorias = gf.subcategorias.map(sub => 
           sub.id === subcategoriaId ? { ...sub, valor } : sub
         );
-        return { ...gf, subcategorias: newSubcategorias };
+        return atualizarSubcategoriasGasto(gf, newSubcategorias);
       }
       return gf;
     }));
@@ -1687,7 +1693,7 @@ function FormularioNovoContent() {
         const newSubcategorias = gv.subcategorias.map(sub => 
           sub.id === subcategoriaId ? { ...sub, valor } : sub
         );
-        return { ...gv, subcategorias: newSubcategorias };
+        return atualizarSubcategoriasGasto(gv, newSubcategorias);
       }
       return gv;
     }));
@@ -1706,20 +1712,15 @@ function FormularioNovoContent() {
   };
 
   // Cálculos do Orçamento
-  const totalRendaBruta = rendas.reduce((sum, r) => sum + parseCurrencyToNumber(r.valorBruto), 0);
-  const totalRendaLiquida = rendas.reduce((sum, r) => sum + parseCurrencyToNumber(r.valorLiquido), 0);
-  
-  const totalGastosFixos = gastosFixos.reduce((sum, gf) => {
-    const valorProprio = parseCurrencyToNumber(gf.valor);
-    const valorSubs = gf.subcategorias.reduce((s, sub) => s + parseCurrencyToNumber(sub.valor), 0);
-    return sum + valorProprio + valorSubs;
-  }, 0);
+  const { totalRendaBruta, totalRendaLiquida } = useMemo(() => ({
+    totalRendaBruta: rendas.reduce((sum, r) => sum + parseCurrencyToNumber(r.valorBruto), 0),
+    totalRendaLiquida: rendas.reduce((sum, r) => sum + parseCurrencyToNumber(r.valorLiquido), 0),
+  }), [rendas]);
 
-  const totalGastosVariaveis = gastosVariaveis.reduce((sum, gv) => {
-    const valorProprio = parseCurrencyToNumber(gv.valor);
-    const valorSubs = gv.subcategorias.reduce((s, sub) => s + parseCurrencyToNumber(sub.valor), 0);
-    return sum + valorProprio + valorSubs;
-  }, 0);
+  const resumoGastosFixos = useMemo(() => calcularResumoGastos(gastosFixos), [gastosFixos]);
+  const resumoGastosVariaveis = useMemo(() => calcularResumoGastos(gastosVariaveis), [gastosVariaveis]);
+  const totalGastosFixos = resumoGastosFixos.total;
+  const totalGastosVariaveis = resumoGastosVariaveis.total;
 
   const totalInvestimentos = parseCurrencyToNumber(investimentosMensais);
   const totalProtecao =
@@ -4608,7 +4609,7 @@ function FormularioNovoContent() {
               </div>
 
               {/* Categorias de Gastos Fixos */}
-              {gastosFixos.map(gasto => (
+              {resumoGastosFixos.categorias.map(({ gasto, total, detalhado }) => (
                 <div key={gasto.id}>
                   <div className="grid grid-cols-12 gap-2 px-4 py-3 items-center border-b border-slate-700/30">
                     <div className="col-span-1">
@@ -4635,18 +4636,24 @@ function FormularioNovoContent() {
                     <div className="col-span-4">
                       <input
                         type="text"
-                        value={(() => {
-                          const valorProprio = parseCurrencyToNumber(gasto.valor);
-                          const valorSubs = gasto.subcategorias.reduce((sum, sub) => sum + parseCurrencyToNumber(sub.valor), 0);
-                          const total = valorProprio + valorSubs;
-                          return total > 0 ? formatCurrency(total) : "";
-                        })()}
+                        value={detalhado ? formatCurrency(total) : (gasto.valor ? formatCurrency(gasto.valor) : "")}
+                        readOnly={detalhado}
+                        aria-label={`Total de ${gasto.categoria}`}
+                        title={detalhado ? "Total calculado pelas subcategorias" : "Informe o total ou preencha as subcategorias"}
                         onChange={(e) => {
                           setGastosFixos(prev => prev.map(g => g.id === gasto.id ? { ...g, valor: parseCurrency(e.target.value) } : g));
                         }}
                         className="px-3 py-2 bg-slate-900/50 border border-slate-700 rounded-lg text-white w-full"
                         placeholder="R$ 0,00"
                       />
+                      {detalhado && (
+                        <p className="mt-1 text-xs text-slate-400">Soma dos itens abaixo</p>
+                      )}
+                      {detalhado && gasto.valor && parseCurrencyToNumber(gasto.valor) !== total && (
+                        <p className="mt-1 text-xs text-amber-300">
+                          Valor anterior: {formatCurrency(gasto.valor)}. O total considera os itens detalhados.
+                        </p>
+                      )}
                     </div>
                     <div className="col-span-1 flex justify-center">
                       <button 
@@ -4654,8 +4661,8 @@ function FormularioNovoContent() {
                           setGastosFixos(prev => prev.map(g => {
                             if (g.id === gasto.id) {
                               return {
-                                ...g,
-                                subcategorias: [...g.subcategorias, { id: Date.now().toString(), nome: "Nova subcategoria", valor: "" }]
+                                ...atualizarSubcategoriasGasto(g, [...g.subcategorias, { id: Date.now().toString(), nome: "Nova subcategoria", valor: "" }]),
+                                expandido: true,
                               };
                             }
                             return g;
@@ -4707,10 +4714,7 @@ function FormularioNovoContent() {
                           onClick={() => {
                             setGastosFixos(prev => prev.map(g => {
                               if (g.id === gasto.id) {
-                                return {
-                                  ...g,
-                                  subcategorias: g.subcategorias.filter(s => s.id !== sub.id)
-                                };
+                                return atualizarSubcategoriasGasto(g, g.subcategorias.filter(s => s.id !== sub.id));
                               }
                               return g;
                             }));
@@ -4764,7 +4768,7 @@ function FormularioNovoContent() {
               </div>
 
               {/* Categorias de Gastos Variáveis */}
-              {gastosVariaveis.map(gasto => (
+              {resumoGastosVariaveis.categorias.map(({ gasto, total, detalhado }) => (
                 <div key={gasto.id}>
                   <div className="grid grid-cols-12 gap-2 px-4 py-3 items-center border-b border-slate-700/30">
                     <div className="col-span-1">
@@ -4784,18 +4788,29 @@ function FormularioNovoContent() {
                       <input
                         type="text"
                         value={gasto.categoria}
-                        readOnly
+                        onChange={(e) => setGastosVariaveis(prev => prev.map(g => g.id === gasto.id ? { ...g, categoria: e.target.value } : g))}
                         className="px-3 py-2 bg-slate-900/50 border border-slate-700 rounded-lg text-white w-full"
                       />
                     </div>
                     <div className="col-span-4">
                       <input
                         type="text"
-                        value={gasto.valor ? formatCurrency(gasto.valor) : ""}
+                        value={detalhado ? formatCurrency(total) : (gasto.valor ? formatCurrency(gasto.valor) : "")}
+                        readOnly={detalhado}
+                        aria-label={`Total de ${gasto.categoria}`}
+                        title={detalhado ? "Total calculado pelas subcategorias" : "Informe o total ou preencha as subcategorias"}
                         onChange={(e) => updateGastoVariavelCategoria(gasto.id, parseCurrency(e.target.value).toString())}
                         className="px-3 py-2 bg-slate-900/50 border border-slate-700 rounded-lg text-white w-full"
                         placeholder="R$ 0,00"
                       />
+                      {detalhado && (
+                        <p className="mt-1 text-xs text-slate-400">Soma dos itens abaixo</p>
+                      )}
+                      {detalhado && gasto.valor && parseCurrencyToNumber(gasto.valor) !== total && (
+                        <p className="mt-1 text-xs text-amber-300">
+                          Valor anterior: {formatCurrency(gasto.valor)}. O total considera os itens detalhados.
+                        </p>
+                      )}
                     </div>
                     <div className="col-span-1 flex justify-center">
                       <button 
@@ -4803,8 +4818,8 @@ function FormularioNovoContent() {
                           setGastosVariaveis(prev => prev.map(g => {
                             if (g.id === gasto.id) {
                               return {
-                                ...g,
-                                subcategorias: [...g.subcategorias, { id: Date.now().toString(), nome: "Nova subcategoria", valor: "" }]
+                                ...atualizarSubcategoriasGasto(g, [...g.subcategorias, { id: Date.now().toString(), nome: "Nova subcategoria", valor: "" }]),
+                                expandido: true,
                               };
                             }
                             return g;
@@ -4856,10 +4871,7 @@ function FormularioNovoContent() {
                           onClick={() => {
                             setGastosVariaveis(prev => prev.map(g => {
                               if (g.id === gasto.id) {
-                                return {
-                                  ...g,
-                                  subcategorias: g.subcategorias.filter(s => s.id !== sub.id)
-                                };
+                                return atualizarSubcategoriasGasto(g, g.subcategorias.filter(s => s.id !== sub.id));
                               }
                               return g;
                             }));
