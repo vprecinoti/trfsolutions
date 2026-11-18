@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { getLead, deleteLead, updateLead, updateLeadStatus, Lead } from "@/lib/api/leads";
-import { createFormulario } from "@/lib/api/formularios";
+import { createFormulario, getFormulario } from "@/lib/api/formularios";
 import { useAuthStore } from "@/store/auth";
 import { sendContractToZapSign } from "@/lib/api/zapsign";
 
@@ -29,6 +29,8 @@ export default function ClienteDetalhesPage() {
   const [feedback, setFeedback] = useState("");
   const [savingFeedback, setSavingFeedback] = useState(false);
   const authRole = useAuthStore((state) => state.user?.role);
+  const consultorNome = useAuthStore((state) => state.user?.name);
+  const [gerandoDossie, setGerandoDossie] = useState(false);
   const userRole = authRole === "ADMIN" ? "Administrador" : authRole === "PREMIUM" ? "Consultor Premium" : "Consultor";
   
   // Estados para visualização do contrato
@@ -53,6 +55,28 @@ export default function ClienteDetalhesPage() {
       console.error("Erro ao criar formulário:", err);
       alert("Erro ao criar o formulário. Tente novamente.");
       setCriandoFormulario(false);
+    }
+  };
+
+  const handleBaixarDossie = async () => {
+    if (!lead?.formulario || gerandoDossie) return;
+    try {
+      setGerandoDossie(true);
+      const [formulario, { gerarEBaixarDossie }] = await Promise.all([
+        getFormulario(lead.formulario.id),
+        import("@/lib/dossie"),
+      ]);
+      await gerarEBaixarDossie({
+        clienteNome: formulario.clienteNome || lead.nome,
+        consultorNome,
+        objetivosSelecionados: formulario.objetivosSelecionados,
+        respostas: formulario.respostas,
+      });
+    } catch (err) {
+      console.error("Erro ao gerar dossiê:", err);
+      alert("Não foi possível gerar o dossiê. Tente novamente.");
+    } finally {
+      setGerandoDossie(false);
     }
   };
 
@@ -890,13 +914,24 @@ export default function ClienteDetalhesPage() {
                         </div>
                       </div>
                       
-                      <Link
-                        href={`/dashboard/formulario/novo?id=${lead.formulario.id}`}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-[#3A8DFF] text-white rounded-xl text-sm font-medium hover:bg-[#3A8DFF]/80 transition-colors"
-                      >
-                        <Eye className="w-4 h-4" />
-                        {lead.formulario.status === "COMPLETO" ? "Ver Formulário" : "Continuar Formulário"}
-                      </Link>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={handleBaixarDossie}
+                          disabled={gerandoDossie}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.06] border border-white/[0.1] text-white rounded-xl text-sm font-medium hover:bg-white/[0.1] transition-colors disabled:opacity-50"
+                        >
+                          {gerandoDossie ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                          {gerandoDossie ? "Gerando..." : "Baixar Dossiê (Word)"}
+                        </button>
+                        <Link
+                          href={`/dashboard/formulario/novo?id=${lead.formulario.id}`}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-[#3A8DFF] text-white rounded-xl text-sm font-medium hover:bg-[#3A8DFF]/80 transition-colors"
+                        >
+                          <Eye className="w-4 h-4" />
+                          {lead.formulario.status === "COMPLETO" ? "Ver Formulário" : "Continuar Formulário"}
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -2076,6 +2076,35 @@ function FormularioNovoContent() {
     }
   };
 
+  // Dossiê de Coleta de Dados (.docx editável) montado a partir do estado atual do formulário.
+  const [gerandoDossie, setGerandoDossie] = useState(false);
+  const gerarDossie = async () => {
+    try {
+      setGerandoDossie(true);
+      const payload = buildPayload();
+      const { gerarEBaixarDossie } = await import("@/lib/dossie");
+      await gerarEBaixarDossie({
+        clienteNome: dadosCliente.nome,
+        consultorNome: currentUser?.name,
+        objetivosSelecionados: payload.objetivosSelecionados,
+        respostas: payload.respostas,
+      });
+    } catch (err) {
+      console.error("Erro ao gerar dossiê:", err);
+      const error = err as Error;
+      void logFrontendError({
+        formularioId: formularioId || undefined,
+        errorType: "dossie-generation-failed",
+        errorMessage: error?.message || "Falha ao gerar o dossiê",
+        errorStack: error?.stack,
+        url: typeof window !== "undefined" ? window.location.href : undefined,
+      });
+      alert("Não foi possível gerar o dossiê agora. O formulário continua salvo; tente novamente.");
+    } finally {
+      setGerandoDossie(false);
+    }
+  };
+
   // Função chamada quando o contrato é enviado pelo modal
   const handleEnviarContrato = async (dadosContrato: DadosContrato) => {
     if (!formularioId) {
@@ -5351,6 +5380,14 @@ function FormularioNovoContent() {
                 >
                   {gerandoPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                   {gerandoPdf ? "Gerando PDF..." : "Baixar Relatório em PDF"}
+                </button>
+                <button
+                  onClick={gerarDossie}
+                  disabled={gerandoDossie}
+                  className="px-5 py-2.5 rounded-xl bg-[#0052e2] hover:bg-[#3A8DFF] text-white font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
+                >
+                  {gerandoDossie ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  {gerandoDossie ? "Gerando Dossiê..." : "Baixar Dossiê (Word)"}
                 </button>
                 <button
                   onClick={finalizarFormulario}
