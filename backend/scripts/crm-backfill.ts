@@ -3,6 +3,7 @@
  * Repete até não haver mais progresso. Requer RESEND_FULL_API_KEY e DATABASE_URL.
  * Uso (a partir de backend/): npx ts-node scripts/crm-backfill.ts
  */
+import '../src/polyfills';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module';
 import { CrmSyncJob } from '../src/crm/crm-sync.job';
