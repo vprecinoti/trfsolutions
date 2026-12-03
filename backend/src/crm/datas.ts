@@ -61,3 +61,28 @@ export function fazAniversarioEm(nascimento: Date, hoje: DiaCivil): boolean {
   }
   return hoje.mes === mes && hoje.dia === dia;
 }
+
+/**
+ * Data de nascimento do cliente no formulário (Formulario.respostas):
+ * `aposentadoria.dataNascimento` em "DD/MM/AAAA". Devolve data civil UTC ou
+ * null se ausente, incompleta, inexistente ou fora de 1900-hoje.
+ */
+export function dataNascimentoDoFormulario(respostas: unknown): Date | null {
+  if (!respostas || typeof respostas !== 'object') return null;
+  const aposentadoria = (respostas as Record<string, unknown>).aposentadoria;
+  if (!aposentadoria || typeof aposentadoria !== 'object') return null;
+  const bruto = (aposentadoria as Record<string, unknown>).dataNascimento;
+  if (typeof bruto !== 'string') return null;
+
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(bruto.trim());
+  if (!m) return null;
+
+  try {
+    const data = parseDataCivil(`${m[3]}-${m[2]}-${m[1]}`);
+    if (!data) return null;
+    const ano = data.getUTCFullYear();
+    return ano >= 1900 && data.getTime() <= Date.now() ? data : null;
+  } catch {
+    return null;
+  }
+}

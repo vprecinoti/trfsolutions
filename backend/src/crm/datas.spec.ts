@@ -1,4 +1,5 @@
 import {
+  dataNascimentoDoFormulario,
   fazAniversarioEm,
   formatarDataCivil,
   hojeEmSaoPaulo,
@@ -72,5 +73,26 @@ describe('formatarDataCivil', () => {
     expect(formatarDataCivil(new Date('1990-05-17T00:00:00.000Z'))).toBe(
       '1990-05-17',
     );
+  });
+});
+
+describe('dataNascimentoDoFormulario', () => {
+  it('lê aposentadoria.dataNascimento (DD/MM/AAAA) e devolve data civil UTC', () => {
+    expect(
+      dataNascimentoDoFormulario({ aposentadoria: { dataNascimento: '17/05/1990' } }),
+    ).toEqual(new Date('1990-05-17T00:00:00.000Z'));
+  });
+
+  it.each([
+    ['sem respostas', undefined],
+    ['sem aposentadoria', {}],
+    ['data vazia', { aposentadoria: { dataNascimento: '' } }],
+    ['data incompleta', { aposentadoria: { dataNascimento: '17/05' } }],
+    ['data inexistente', { aposentadoria: { dataNascimento: '30/02/1990' } }],
+    ['ano absurdo', { aposentadoria: { dataNascimento: '17/05/1800' } }],
+    ['tipo errado', { aposentadoria: { dataNascimento: 19900517 } }],
+    ['respostas não é objeto', 'texto'],
+  ])('devolve null: %s', (_nome, respostas) => {
+    expect(dataNascimentoDoFormulario(respostas)).toBeNull();
   });
 });
