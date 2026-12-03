@@ -19,7 +19,7 @@ describe('aniversarioTemplate', () => {
 
   it('escapa HTML no nome', () => {
     const { html } = aniversarioTemplate({
-      nome: '<script>alert(1)</script> & "Cia"',
+      nome: '<script>alert(1)</script>&"Cia" Silva',
       tema: 'claro',
       linkDescadastro: link,
     });
@@ -27,6 +27,7 @@ describe('aniversarioTemplate', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('&amp;');
+    expect(html).toContain('&quot;Cia&quot;');
   });
 
   it('nome vazio usa o fallback sem "undefined"', () => {
