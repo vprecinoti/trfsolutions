@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { parseDataCivil } from '../crm/datas';
 
 interface CreateLeadData {
   nome: string;
@@ -25,6 +27,7 @@ interface CreateLeadData {
   valorContrato?: number;
   formaPagamento?: string;
   statusContrato?: string;
+  dataNascimento?: string | null;
 }
 
 interface UpdateLeadData {
@@ -56,6 +59,17 @@ interface UpdateLeadData {
   valorContrato?: number;
   formaPagamento?: string;
   statusContrato?: string;
+  dataNascimento?: string | null;
+}
+
+function converterDataNascimento(
+  valor: string | null | undefined,
+): Date | null | undefined {
+  try {
+    return parseDataCivil(valor);
+  } catch {
+    throw new BadRequestException('Data de nascimento inválida');
+  }
 }
 
 @Injectable()
@@ -72,9 +86,13 @@ export class LeadsService {
     userEmail: string,
     data: CreateLeadData,
   ) {
+    const { dataNascimento, ...resto } = data;
     const lead = await this.prisma.lead.create({
       data: {
-        ...data,
+        ...resto,
+        ...(dataNascimento !== undefined
+          ? { dataNascimento: converterDataNascimento(dataNascimento) }
+          : {}),
         userId,
         status: 'NOVO',
       },
@@ -270,10 +288,14 @@ export class LeadsService {
       throw new NotFoundException('Lead não encontrado');
     }
 
+    const { dataNascimento, ...resto } = data;
+    const nascimento = converterDataNascimento(dataNascimento);
+
     return this.prisma.lead.update({
       where: { id },
       data: {
-        ...data,
+        ...resto,
+        ...(nascimento !== undefined ? { dataNascimento: nascimento } : {}),
         ...(data.feedback !== undefined
           ? { feedbackUpdatedAt: new Date() }
           : {}),

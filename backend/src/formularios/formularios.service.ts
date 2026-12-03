@@ -7,6 +7,7 @@ import {
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { dataNascimentoDoFormulario } from '../crm/datas';
 import { CreateFormularioDto } from './dto/create-formulario.dto';
 import {
   UpdateFormularioDto,
@@ -524,6 +525,12 @@ export class FormulariosService {
         nome: formulario.clienteNome!,
         email: formulario.clienteEmail!,
         telefone: formulario.clienteTelefone,
+        // Data de nascimento do formulário (base do e-mail de aniversário): só
+        // preenche quando o lead ainda não tem, para não sobrescrever correção
+        // feita na edição do cliente.
+        dataNascimento: formulario.lead?.dataNascimento
+          ? undefined
+          : (dataNascimentoDoFormulario(formulario.respostas) ?? undefined),
         cpf: dadosContrato?.cpf,
         rg: dadosContrato?.rg,
         endereco: dadosContrato?.endereco,

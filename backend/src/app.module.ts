@@ -17,6 +17,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PublicLeadsModule } from './public-leads/public-leads.module';
+import { CrmModule } from './crm/crm.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { PublicLeadsModule } from './public-leads/public-leads.module';
     EmailModule,
     ErrorLogsModule,
     PublicLeadsModule,
+    CrmModule,
   ],
   controllers: [AppController],
   providers: [

@@ -27,6 +27,7 @@ export default function EditarClientePage() {
     nome: "",
     email: "",
     telefone: "",
+    dataNascimento: "",
     empresa: "",
     cpf: "",
     rg: "",
@@ -57,6 +58,8 @@ export default function EditarClientePage() {
         nome: data.nome || "",
         email: data.email || "",
         telefone: data.telefone || "",
+        // fatia da string (sem new Date) para o dia não andar por causa do fuso
+        dataNascimento: data.dataNascimento ? data.dataNascimento.slice(0, 10) : "",
         empresa: data.empresa || "",
         cpf: data.cpf || "",
         rg: data.rg || "",
@@ -96,7 +99,10 @@ export default function EditarClientePage() {
     
     try {
       setSaving(true);
-      await updateLead(clienteId, formData);
+      await updateLead(clienteId, {
+        ...formData,
+        dataNascimento: formData.dataNascimento || null,
+      });
       router.push(`/dashboard/clientes/${clienteId}`);
     } catch (err: any) {
       console.error("Erro ao atualizar cliente:", err);
@@ -324,6 +330,14 @@ export default function EditarClientePage() {
                     onChange={(e) => handleChange("telefone", formatPhone(e.target.value))}
                     placeholder="(00) 00000-0000" maxLength={15}
                     className="w-full h-12 px-4 bg-white/[0.05] border border-white/[0.08] rounded-xl text-white placeholder:text-white/40 focus:outline-none focus:border-[#3A8DFF]/50 focus:bg-white/[0.08] transition-all" />
+                </div>
+
+                {/* Data de nascimento */}
+                <div>
+                  <label className="block text-sm font-medium text-white/70 mb-2">Data de nascimento</label>
+                  <input type="date" value={formData.dataNascimento}
+                    onChange={(e) => handleChange("dataNascimento", e.target.value)}
+                    className="w-full h-12 px-4 bg-white/[0.05] border border-white/[0.08] rounded-xl text-white placeholder:text-white/40 focus:outline-none focus:border-[#3A8DFF]/50 focus:bg-white/[0.08] transition-all [color-scheme:dark]" />
                 </div>
 
                 {/* Empresa */}

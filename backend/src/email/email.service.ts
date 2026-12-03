@@ -9,17 +9,22 @@ import {
   novoLeadPlanejamentoTemplate,
   type NovoLeadPlanejamentoData,
 } from './templates/novo-lead-planejamento.template';
+import { aniversarioTemplate } from './templates/marketing/aniversario.template';
+import type { TemaEmail } from './templates/marketing/layout';
 
 @Injectable()
 export class EmailService {
   private resend: Resend;
   private fromEmail: string;
+  private marketingFrom: string;
   private readonly logger = new Logger(EmailService.name);
 
   constructor(private configService: ConfigService) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     this.resend = new Resend(apiKey);
     this.fromEmail = this.configService.get<string>('RESEND_FROM_EMAIL') || 'TRF Solutions <noreply@trfsolutions.com.br>';
+    this.marketingFrom =
+      this.configService.get<string>('RESEND_MARKETING_FROM') || this.fromEmail;
     this.logger.log(`EmailService inicializado | from: ${this.fromEmail} | apiKey: ${apiKey ? 're_...' + apiKey.slice(-4) : 'NÃO CONFIGURADA'}`);
   }
 
@@ -49,6 +54,46 @@ export class EmailService {
       return { success: true, id: data?.id };
     } catch (err) {
       this.logger.error(`Exceção ao enviar email para ${para}:`, err);
+      return { success: false, error: err };
+    }
+  }
+
+  /** E-mail de aniversário (marketing): remetente próprio e List-Unsubscribe one-click. */
+  async enviarAniversario(
+    para: string,
+    nome: string,
+    linkDescadastro: string,
+    tema: TemaEmail = 'azul',
+    assuntoPrefixo = '',
+  ): Promise<{ success: boolean; id?: string; error?: unknown }> {
+    const { subject: assunto, html } = aniversarioTemplate({
+      nome,
+      tema,
+      linkDescadastro,
+    });
+    const subject = `${assuntoPrefixo}${assunto}`;
+
+    try {
+      const { data, error } = await this.resend.emails.send({
+        from: this.marketingFrom,
+        to: para,
+        subject,
+        html,
+        headers: {
+          'List-Unsubscribe': `<${linkDescadastro}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      });
+
+      if (error) {
+        this.logger.error(`Erro ao enviar aniversário para ${para}`, error);
+        return { success: false, error };
+      }
+
+      this.logger.log(`Aniversário enviado para ${para} (id: ${data?.id})`);
+      return { success: true, id: data?.id };
+    } catch (err) {
+      this.logger.error(`Exceção ao enviar aniversário para ${para}:`, err);
       return { success: false, error: err };
     }
   }
