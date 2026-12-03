@@ -108,6 +108,14 @@ model Lead {
   profissao   String?
   conjuge     String?
 
+  // Data de nascimento (data civil, gravada como meia-noite UTC)
+  dataNascimento DateTime? @map("data_nascimento")
+
+  // Marketing / CRM de e-mail (Resend)
+  marketingOptOutAt DateTime? @map("marketing_opt_out_at")
+  crmSyncedAt       DateTime? @map("crm_synced_at")
+  crmContactId      String?   @map("crm_contact_id")
+
   // Endereço
   endereco String?
   bairro   String?
@@ -151,8 +159,26 @@ model Lead {
   // Relacionamento com reuniões
   reunioes Reuniao[]
 
+  // Envios de e-mail de marketing (aniversário etc.)
+  emailEnvios EmailEnvio[]
+
   @@index([userId]) // Index para buscar leads por usuário
   @@map("leads")
+}
+
+// Registro de e-mails de marketing enviados por lead (evita duplicar o
+// aniversário no mesmo ano).
+model EmailEnvio {
+  id        String   @id @default(uuid())
+  leadId    String   @map("lead_id")
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tipo      String
+  ano       Int
+  resendId  String?  @map("resend_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([leadId, tipo, ano])
+  @@map("email_envios")
 }
 
 enum LeadStatus {

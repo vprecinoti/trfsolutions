@@ -22,6 +22,7 @@ interface CreateLeadDto {
   cpf?: string;
   genero?: string;
   conjuge?: string;
+  dataNascimento?: string | null;
 }
 
 interface UpdateLeadDto {
@@ -33,6 +34,7 @@ interface UpdateLeadDto {
   cpf?: string;
   genero?: string;
   conjuge?: string;
+  dataNascimento?: string | null;
 }
 
 @Controller('leads')
