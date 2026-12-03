@@ -57,6 +57,14 @@ describe('EmailService.enviarAniversario', () => {
     );
   });
 
+  it('assuntoPrefixo é colocado antes do assunto (modo de teste)', async () => {
+    sendMock.mockResolvedValue({ data: { id: 'em-3' }, error: null });
+
+    await criarServico().enviarAniversario('a@b.com', 'Maria', 'https://x/u', undefined, '[TESTE] ');
+
+    expect(sendMock.mock.calls[0][0].subject).toBe('[TESTE] Feliz aniversário, Maria! 🎉');
+  });
+
   it('erro do Resend vira success:false sem lançar', async () => {
     sendMock.mockResolvedValue({ data: null, error: { message: 'boom' } });
 

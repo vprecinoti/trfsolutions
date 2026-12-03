@@ -64,12 +64,14 @@ export class EmailService {
     nome: string,
     linkDescadastro: string,
     tema: TemaEmail = 'azul',
+    assuntoPrefixo = '',
   ): Promise<{ success: boolean; id?: string; error?: unknown }> {
-    const { subject, html } = aniversarioTemplate({
+    const { subject: assunto, html } = aniversarioTemplate({
       nome,
       tema,
       linkDescadastro,
     });
+    const subject = `${assuntoPrefixo}${assunto}`;
 
     try {
       const { data, error } = await this.resend.emails.send({

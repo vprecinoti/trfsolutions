@@ -11,9 +11,23 @@ function lead(sobrescrever: Record<string, unknown> = {}) {
   };
 }
 
-function setup(leads: unknown[], env: Record<string, string> = {}) {
+const ENV_ATIVO = {
+  CRM_JOBS_ENABLED: 'true',
+  BACKEND_PUBLIC_URL: 'https://api.trf.com',
+};
+
+function setup(
+  leads: unknown[],
+  env: Record<string, string> = {},
+  descadastrados: { email: string }[] = [],
+) {
   const prismaMock = {
-    lead: { findMany: jest.fn().mockResolvedValue(leads) },
+    lead: {
+      // 1ª consulta: candidatos (tem dataNascimento); 2ª: e-mails descadastrados
+      findMany: jest.fn().mockImplementation(({ where }) =>
+        Promise.resolve(where.dataNascimento ? leads : descadastrados),
+      ),
+    },
     emailEnvio: {
       create: jest.fn().mockResolvedValue({ id: 'envio-1' }),
       update: jest.fn().mockResolvedValue({}),
@@ -26,14 +40,17 @@ function setup(leads: unknown[], env: Record<string, string> = {}) {
   const optoutMock = {
     gerarLink: jest.fn((id: string) => `https://api.trf.com/u?token=${id}`),
   };
-  const config = { get: (k: string) => env[k] };
+  const config = { get: (k: string) => ({ ...ENV_ATIVO, ...env })[k] };
   const job = new AniversarioJob(
     prismaMock as never,
     emailMock as never,
     optoutMock as never,
     config as never,
   );
-  return { job, prismaMock, emailMock };
+  const pausar = jest
+    .spyOn(job as never, 'pausar')
+    .mockResolvedValue(undefined as never);
+  return { job, prismaMock, emailMock, optoutMock, pausar };
 }
 
 // 08h em Brasília = 11h UTC
@@ -84,7 +101,9 @@ describe('AniversarioJob.executar', () => {
 
     const r = await job.executar(em('2026-05-17'));
 
-    const { where } = prismaMock.lead.findMany.mock.calls[0][0];
+    const { where } = prismaMock.lead.findMany.mock.calls.find(
+      (c: { where: Record<string, unknown> }[]) => c[0].where.dataNascimento,
+    )[0];
     expect(where.marketingOptOutAt).toBeNull();
     expect(where.dataNascimento).toEqual({ not: null });
     expect(where).not.toHaveProperty('status');
@@ -124,15 +143,82 @@ describe('AniversarioJob.executar', () => {
     expect(emailMock.enviarAniversario).toHaveBeenCalledTimes(1);
   });
 
-  it('modo de teste manda tudo para o e-mail do dono e não registra envio', async () => {
-    const { job, prismaMock, emailMock } = setup([lead()], {
+  it('modo de teste: só para o dono, assunto [TESTE], link sem efeito, sem registro e sem repetir no dia', async () => {
+    const { job, prismaMock, emailMock, optoutMock } = setup([lead()], {
       ANIVERSARIO_TEST_RECIPIENT: 'dono@trf.com',
+    });
+
+    const r1 = await job.executar(em('2026-05-17'));
+    const r2 = await job.executar(em('2026-05-17'));
+
+    expect(r1.enviados).toBe(1);
+    expect(r2.enviados).toBe(0); // 12h/16h não repetem o e-mail de teste
+    expect(emailMock.enviarAniversario).toHaveBeenCalledTimes(1);
+    expect(emailMock.enviarAniversario).toHaveBeenCalledWith(
+      'dono@trf.com',
+      'Maria Silva',
+      'https://api.trf.com/u?token=teste-sem-efeito',
+      undefined,
+      '[TESTE] ',
+    );
+    expect(optoutMock.gerarLink).not.toHaveBeenCalledWith('lead-1');
+    expect(prismaMock.emailEnvio.create).not.toHaveBeenCalled();
+  });
+
+  it('dois leads com o mesmo e-mail e aniversário -> um só e-mail', async () => {
+    const { job, emailMock } = setup([
+      lead({ id: 'a', email: 'Maria@Example.com' }),
+      lead({ id: 'b', email: 'maria@example.com' }),
+    ]);
+
+    const r = await job.executar(em('2026-05-17'));
+
+    expect(r).toEqual({ enviados: 1, pulados: 1, erros: 0 });
+    expect(emailMock.enviarAniversario).toHaveBeenCalledTimes(1);
+  });
+
+  it('e-mail descadastrado em OUTRO lead não recebe', async () => {
+    const { job, emailMock } = setup(
+      [lead({ email: 'maria@example.com' })],
+      {},
+      [{ email: 'MARIA@example.com' }],
+    );
+
+    const r = await job.executar(em('2026-05-17'));
+
+    expect(r).toEqual({ enviados: 0, pulados: 1, erros: 0 });
+    expect(emailMock.enviarAniversario).not.toHaveBeenCalled();
+  });
+
+  it('sem CRM_JOBS_ENABLED=true não consulta nem envia nada', async () => {
+    const { job, prismaMock, emailMock } = setup([lead()], {
+      CRM_JOBS_ENABLED: 'false',
     });
 
     const r = await job.executar(em('2026-05-17'));
 
-    expect(r.enviados).toBe(1);
-    expect(emailMock.enviarAniversario.mock.calls[0][0]).toBe('dono@trf.com');
-    expect(prismaMock.emailEnvio.create).not.toHaveBeenCalled();
+    expect(r).toEqual({ enviados: 0, pulados: 0, erros: 0 });
+    expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
+    expect(emailMock.enviarAniversario).not.toHaveBeenCalled();
+  });
+
+  it('sem BACKEND_PUBLIC_URL não envia (link de descadastro apontaria para localhost)', async () => {
+    const { job, emailMock } = setup([lead()], { BACKEND_PUBLIC_URL: '' });
+
+    const r = await job.executar(em('2026-05-17'));
+
+    expect(r.enviados).toBe(0);
+    expect(emailMock.enviarAniversario).not.toHaveBeenCalled();
+  });
+
+  it('espaça os envios para respeitar o limite de requisições do Resend', async () => {
+    const { job, pausar } = setup([
+      lead({ id: 'a', email: 'a@example.com' }),
+      lead({ id: 'b', email: 'b@example.com' }),
+    ]);
+
+    await job.executar(em('2026-05-17'));
+
+    expect(pausar).toHaveBeenCalledWith(600);
   });
 });

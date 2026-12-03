@@ -49,21 +49,30 @@ export class OptoutService {
   async descadastrar(leadId: string): Promise<void> {
     const lead = await this.prisma.lead.findUnique({
       where: { id: leadId },
-      select: { id: true, email: true, marketingOptOutAt: true },
+      select: { id: true, email: true },
     });
     if (!lead) return;
 
-    if (!lead.marketingOptOutAt) {
-      await this.prisma.lead.update({
-        where: { id: leadId },
-        data: { marketingOptOutAt: new Date() },
-      });
-    }
+    // O opt-out vale para a pessoa: todos os leads com o mesmo e-mail.
+    const { count } = await this.prisma.lead.updateMany({
+      where: {
+        email: { equals: lead.email, mode: 'insensitive' },
+        marketingOptOutAt: null,
+      },
+      data: { marketingOptOutAt: new Date() },
+    });
 
-    try {
-      await this.resend.marcarDescadastrado(lead.email);
-    } catch (err) {
-      this.logger.error(`Falha ao replicar descadastro no Resend (${leadId})`, err);
+    // Só replica no Resend quando o estado mudou (evita eco com o webhook).
+    // Se a chamada falhar, o sync replica depois (o opt-out recoloca o lead na fila).
+    if (count > 0) {
+      try {
+        await this.resend.marcarDescadastrado(lead.email);
+      } catch (err) {
+        this.logger.error(
+          `Falha ao replicar descadastro no Resend (${leadId})`,
+          err,
+        );
+      }
     }
   }
 }

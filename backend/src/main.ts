@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { montarOrigensPermitidas, verificarOrigem } from './cors-origin';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -14,34 +15,8 @@ async function bootstrap() {
   app.useBodyParser('urlencoded', { limit: '20mb', extended: true });
 
   // Habilitar CORS para o frontend (dev e produção)
-  const allowedOrigins = [
-    ...(process.env.FRONTEND_URL || '').split(','),
-    'http://localhost:3000', // desenvolvimento local
-  ]
-    .map((origin) => origin.trim().replace(/\/$/, ''))
-    .filter(Boolean);
-
   app.enableCors({
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => {
-      // Permite requests sem origin (mobile apps, Postman, etc)
-      if (!origin) return callback(null, true);
-
-      let normalizedOrigin: string;
-      try {
-        normalizedOrigin = new URL(origin).origin;
-      } catch {
-        return callback(new Error('Invalid CORS origin'));
-      }
-
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
-
-      callback(new Error('Not allowed by CORS'));
-    },
+    origin: verificarOrigem(montarOrigensPermitidas(process.env)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Save-Source'],

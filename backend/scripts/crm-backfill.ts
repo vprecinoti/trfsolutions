@@ -8,6 +8,8 @@ import { AppModule } from '../src/app.module';
 import { CrmSyncJob } from '../src/crm/crm-sync.job';
 
 async function main() {
+  // O contexto do AppModule registra os crons; no script eles ficam desligados.
+  process.env.CRM_JOBS_ENABLED = 'false';
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error', 'warn', 'log'],
   });

@@ -2,7 +2,8 @@ ALTER TABLE "leads"
 ADD COLUMN "data_nascimento" TIMESTAMP(3),
 ADD COLUMN "marketing_opt_out_at" TIMESTAMP(3),
 ADD COLUMN "crm_synced_at" TIMESTAMP(3),
-ADD COLUMN "crm_contact_id" TEXT;
+ADD COLUMN "crm_contact_id" TEXT,
+ADD COLUMN "crm_sync_erro_at" TIMESTAMP(3);
 
 CREATE TABLE "email_envios" (
     "id" TEXT NOT NULL,

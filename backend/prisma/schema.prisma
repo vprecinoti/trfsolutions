@@ -115,6 +115,7 @@ model Lead {
   marketingOptOutAt DateTime? @map("marketing_opt_out_at")
   crmSyncedAt       DateTime? @map("crm_synced_at")
   crmContactId      String?   @map("crm_contact_id")
+  crmSyncErroAt     DateTime? @map("crm_sync_erro_at")
 
   // Endereço
   endereco String?

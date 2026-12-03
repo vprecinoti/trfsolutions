@@ -64,12 +64,38 @@ describe('CrmResendClient.upsertContato', () => {
     expect(id).toBe('c1');
     expect(api.contacts.update).toHaveBeenCalledWith({
       email: 'maria@example.com',
-      unsubscribed: false,
       firstName: 'Maria',
       lastName: 'da Silva',
       properties: { status: 'ATIVO', cidade: null },
     });
     expect(api.contacts.create).not.toHaveBeenCalled();
+  });
+
+  it('update NUNCA manda unsubscribed:false (não reinscreve quem saiu pelo link do Resend)', async () => {
+    api.contacts.update.mockReturnValue(ok({ id: 'c1' }));
+
+    await criar().upsertContato({ ...contato, unsubscribed: false });
+
+    expect(api.contacts.update.mock.calls[0][0]).not.toHaveProperty('unsubscribed');
+  });
+
+  it('update manda unsubscribed:true quando há opt-out', async () => {
+    api.contacts.update.mockReturnValue(ok({ id: 'c1' }));
+
+    await criar().upsertContato({ ...contato, unsubscribed: true });
+
+    expect(api.contacts.update.mock.calls[0][0].unsubscribed).toBe(true);
+  });
+
+  it('create manda unsubscribed explícito', async () => {
+    api.contacts.update.mockReturnValue(
+      Promise.resolve({ data: null, error: { message: 'nf', statusCode: 404 } }),
+    );
+    api.contacts.create.mockReturnValue(ok({ id: 'c3' }));
+
+    await criar().upsertContato({ ...contato, unsubscribed: false });
+
+    expect(api.contacts.create.mock.calls[0][0].unsubscribed).toBe(false);
   });
 
   it('cria o contato quando o Resend responde 404', async () => {

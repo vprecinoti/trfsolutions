@@ -123,7 +123,6 @@ export class CrmResendClient {
       Object.entries(c.properties).map(([k, v]) => [k, v === '' ? null : v]),
     );
     const base = {
-      unsubscribed: c.unsubscribed,
       firstName: primeiro || undefined,
       lastName: resto.join(' ') || undefined,
       properties,
@@ -131,7 +130,13 @@ export class CrmResendClient {
 
     try {
       const r = await this.chamar(() =>
-        this.api.contacts.update({ email: c.email, ...base }),
+        // Nunca manda unsubscribed:false no update: não reinscreve quem saiu
+        // pelo link nativo do Resend (o opt-out só sobe, não desce).
+        this.api.contacts.update({
+          email: c.email,
+          ...base,
+          ...(c.unsubscribed ? { unsubscribed: true } : {}),
+        }),
       );
       return (r as { id: string }).id;
     } catch (err) {
@@ -140,7 +145,11 @@ export class CrmResendClient {
     }
 
     const criado = await this.chamar(() =>
-      this.api.contacts.create({ email: c.email, ...base }),
+      this.api.contacts.create({
+        email: c.email,
+        ...base,
+        unsubscribed: c.unsubscribed,
+      }),
     );
     return (criado as { id: string }).id;
   }

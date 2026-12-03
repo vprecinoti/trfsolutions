@@ -13,7 +13,7 @@ function setup(leadExistente: Record<string, unknown> | null = null) {
           marketingOptOutAt: null,
         },
       ),
-      update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const configMock = {
@@ -63,28 +63,38 @@ describe('OptoutService', () => {
     expect(() => service.lerToken('lixo')).toThrow(BadRequestException);
   });
 
-  it('descadastrar grava marketingOptOutAt e avisa o Resend', async () => {
+  it('descadastrar grava o opt-out em TODOS os leads com o mesmo e-mail e avisa o Resend', async () => {
     const { service, prismaMock, resendMock } = setup();
 
     await service.descadastrar('lead-1');
 
-    expect(prismaMock.lead.update).toHaveBeenCalledWith({
-      where: { id: 'lead-1' },
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
+      where: {
+        email: { equals: 'maria@example.com', mode: 'insensitive' },
+        marketingOptOutAt: null,
+      },
       data: { marketingOptOutAt: expect.any(Date) },
     });
     expect(resendMock.marcarDescadastrado).toHaveBeenCalledWith('maria@example.com');
   });
 
-  it('descadastrar de novo não sobrescreve a data original', async () => {
-    const { service, prismaMock } = setup({
-      id: 'lead-1',
-      email: 'maria@example.com',
-      marketingOptOutAt: new Date('2026-01-01T00:00:00Z'),
-    });
+  it('já descadastrado (nada mudou no banco) -> não chama o Resend de novo', async () => {
+    const { service, prismaMock, resendMock } = setup();
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 0 });
 
     await service.descadastrar('lead-1');
 
-    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+    expect(resendMock.marcarDescadastrado).not.toHaveBeenCalled();
+  });
+
+  it('lead inexistente (ex.: token de teste) não faz nada', async () => {
+    const { service, prismaMock, resendMock } = setup();
+    prismaMock.lead.findUnique.mockResolvedValue(null);
+
+    await service.descadastrar('lead-fantasma');
+
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+    expect(resendMock.marcarDescadastrado).not.toHaveBeenCalled();
   });
 
   it('falha do Resend não impede o descadastro local', async () => {
@@ -92,7 +102,7 @@ describe('OptoutService', () => {
     resendMock.marcarDescadastrado.mockRejectedValue(new Error('429'));
 
     await expect(service.descadastrar('lead-1')).resolves.toBeUndefined();
-    expect(prismaMock.lead.update).toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).toHaveBeenCalled();
   });
 });
 

@@ -41,27 +41,49 @@ export class CrmSyncService {
     private readonly resend: CrmResendClient,
   ) {}
 
+  /**
+   * Grava o resultado do sync de forma otimista: só se o lead não foi editado
+   * desde que foi lido (updatedAt igual). Se foi, continua pendente e entra na
+   * próxima rodada. updatedAt explícito: a gravação do sync não conta como edição.
+   */
+  private async marcar(
+    lead: Lead,
+    data: Record<string, unknown>,
+  ): Promise<void> {
+    await this.prisma.lead
+      .updateMany({
+        where: { id: lead.id, updatedAt: lead.updatedAt },
+        data: { ...data, updatedAt: lead.updatedAt },
+      })
+      .catch((err) =>
+        this.logger.error(`Falha ao gravar estado do sync (${lead.id})`, err),
+      );
+  }
+
   async sincronizarLead(lead: Lead): Promise<'ok' | 'ignorado' | 'erro'> {
     if (!emailValido(lead.email)) {
-      // Marca como processado: sem e-mail válido não há o que sincronizar, e
-      // sem isso o lead voltaria à fila a cada rodada. Editar o lead (updatedAt
-      // maior) o recoloca na fila.
-      await this.prisma.lead
-        .update({
-          where: { id: lead.id },
-          data: { crmSyncedAt: new Date(), updatedAt: lead.updatedAt },
-        })
-        .catch((err) =>
-          this.logger.error(`Falha ao marcar lead ${lead.id} como ignorado`, err),
-        );
+      // Sem e-mail válido não há o que sincronizar; marca como processado para
+      // não voltar à fila. Editar o lead o recoloca.
+      await this.marcar(lead, { crmSyncedAt: new Date() });
       return 'ignorado';
     }
 
     try {
+      const email = lead.email.trim();
+      // Opt-out vale para a pessoa (e-mail), não só para este lead.
+      const optOutNoEmail =
+        lead.marketingOptOutAt != null ||
+        (await this.prisma.lead.count({
+          where: {
+            email: { equals: email, mode: 'insensitive' },
+            marketingOptOutAt: { not: null },
+          },
+        })) > 0;
+
       const contatoId = await this.resend.upsertContato({
-        email: lead.email.trim(),
+        email,
         nome: lead.nome,
-        unsubscribed: lead.marketingOptOutAt != null,
+        unsubscribed: optOutNoEmail,
         properties: {
           status: lead.status,
           cidade: lead.cidade ?? '',
@@ -74,18 +96,15 @@ export class CrmSyncService {
       });
       await this.resend.definirSegmento(contatoId, segmentoDoStatus(lead.status));
 
-      // updatedAt explícito: a gravação do próprio sync não pode parecer edição.
-      await this.prisma.lead.update({
-        where: { id: lead.id },
-        data: {
-          crmContactId: contatoId,
-          crmSyncedAt: new Date(),
-          updatedAt: lead.updatedAt,
-        },
+      await this.marcar(lead, {
+        crmContactId: contatoId,
+        crmSyncedAt: new Date(),
+        crmSyncErroAt: null,
       });
       return 'ok';
     } catch (err) {
       this.logger.error(`Falha ao sincronizar lead ${lead.id} com o Resend`, err);
+      await this.marcar(lead, { crmSyncErroAt: new Date() });
       return 'erro';
     }
   }
