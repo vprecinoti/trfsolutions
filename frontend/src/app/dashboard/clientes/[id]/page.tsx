@@ -676,6 +676,15 @@ export default function ClienteDetalhesPage() {
                   </div>
                   
                   <div>
+                    <label className="text-xs font-medium text-white/40 uppercase tracking-wider">Nascimento</label>
+                    <p className="text-white mt-1">
+                      {lead.dataNascimento
+                        ? lead.dataNascimento.slice(0, 10).split("-").reverse().join("/")
+                        : "---"}
+                    </p>
+                  </div>
+
+                  <div>
                     <label className="text-xs font-medium text-white/40 uppercase tracking-wider">Empresa</label>
                     <p className="text-white mt-1">{lead.empresa || "---"}</p>
                   </div>

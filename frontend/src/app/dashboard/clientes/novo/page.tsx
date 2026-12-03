@@ -15,6 +15,7 @@ export default function NovoClientePage() {
     nome: "",
     email: "",
     telefone: "",
+    dataNascimento: "",
     empresa: "",
     dataReuniao: "",
   });
@@ -44,8 +45,11 @@ export default function NovoClientePage() {
     
     try {
       setLoading(true);
-      const { dataReuniao, ...leadData } = formData;
-      const newLead = await createLead(leadData);
+      const { dataReuniao, dataNascimento, ...leadData } = formData;
+      const newLead = await createLead({
+        ...leadData,
+        ...(dataNascimento ? { dataNascimento } : {}),
+      });
       
       // Se tem data de reunião, cria a reunião automaticamente
       if (dataReuniao) {
@@ -160,6 +164,22 @@ export default function NovoClientePage() {
                     onChange={(e) => handleChange("telefone", e.target.value)}
                     placeholder="(00) 00000-0000"
                     className="w-full h-12 pl-11 pr-4 bg-white/[0.05] border border-white/[0.08] rounded-xl text-white placeholder:text-white/40 focus:outline-none focus:border-[#3A8DFF]/50 focus:bg-white/[0.08] transition-all"
+                  />
+                </div>
+              </div>
+
+              {/* Data de nascimento */}
+              <div>
+                <label className="block text-sm font-medium text-white/70 mb-2">
+                  Data de nascimento
+                </label>
+                <div className="relative">
+                  <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
+                  <input
+                    type="date"
+                    value={formData.dataNascimento}
+                    onChange={(e) => handleChange("dataNascimento", e.target.value)}
+                    className="w-full h-12 pl-11 pr-4 bg-white/[0.05] border border-white/[0.08] rounded-xl text-white placeholder:text-white/40 focus:outline-none focus:border-[#3A8DFF]/50 focus:bg-white/[0.08] transition-all [color-scheme:dark]"
                   />
                 </div>
               </div>

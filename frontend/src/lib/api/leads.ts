@@ -12,6 +12,7 @@ export interface Lead {
   estadoCivil?: string;
   profissao?: string;
   conjuge?: string;
+  dataNascimento?: string | null;
   endereco?: string;
   bairro?: string;
   cep?: string;
@@ -90,6 +91,7 @@ export async function createLead(data: {
   nome: string;
   email: string;
   telefone?: string;
+  dataNascimento?: string;
   empresa?: string;
   cpf?: string;
   rg?: string;
@@ -109,6 +111,7 @@ export async function updateLead(id: string, data: Partial<{
   nome: string;
   email: string;
   telefone: string;
+  dataNascimento: string | null;
   empresa: string;
   cpf: string;
   rg: string;
