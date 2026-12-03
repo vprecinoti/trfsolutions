@@ -1,5 +1,5 @@
 import { bloco, escapeHtml } from './blocos';
-import { emailLayout } from './layout';
+import { emailLayout, linksMarketing } from './layout';
 
 const LOGO_AZUL = 'https://app.trfsolutions.com.br/blue.png';
 const LOGO_BRANCA = 'https://app.trfsolutions.com.br/white.png';
@@ -63,5 +63,73 @@ describe('blocos', () => {
     expect(bloco.imagem('https://x.com/a.png', 'foto "1"')).toContain(
       'alt="foto &quot;1&quot;"',
     );
+  });
+});
+
+describe('rodapé premium', () => {
+  it('traz botões do site e do WhatsApp por padrão, sem Instagram', () => {
+    const html = emailLayout({ ...base, tema: 'claro' });
+
+    expect(html).toContain('href="https://trfsolutions.com.br"');
+    expect(html).toContain('href="https://wa.me/5516997164180"');
+    expect(html.toLowerCase()).not.toContain('instagram');
+  });
+
+  it('mostra o botão do Instagram quando o link é informado', () => {
+    const html = emailLayout({
+      ...base,
+      tema: 'azul',
+      redes: { instagram: 'https://instagram.com/trf.exemplo' },
+    });
+
+    expect(html).toContain('href="https://instagram.com/trf.exemplo"');
+    expect(html).toContain('Instagram');
+  });
+
+  it('escapa os links das redes', () => {
+    const html = emailLayout({
+      ...base,
+      tema: 'claro',
+      redes: { site: 'https://x.com/"><script>' },
+    });
+
+    expect(html).not.toContain('<script>');
+  });
+});
+
+describe('linksMarketing', () => {
+  it('usa os padrões da TRF sem variáveis de ambiente', () => {
+    expect(linksMarketing({})).toEqual({
+      site: 'https://trfsolutions.com.br',
+      whatsapp: 'https://wa.me/5516997164180',
+      instagram: undefined,
+    });
+  });
+
+  it('lê site, WhatsApp e Instagram do ambiente', () => {
+    expect(
+      linksMarketing({
+        MARKETING_SITE_URL: 'https://site.com',
+        MARKETING_WHATSAPP_URL: 'https://wa.me/1',
+        MARKETING_INSTAGRAM_URL: 'https://instagram.com/trf',
+      }),
+    ).toEqual({
+      site: 'https://site.com',
+      whatsapp: 'https://wa.me/1',
+      instagram: 'https://instagram.com/trf',
+    });
+  });
+});
+
+describe('bloco.destaque', () => {
+  it('mostra a frase em evidência e escapa o HTML', () => {
+    const html = bloco.destaque('Frase <b>forte</b>', 'claro');
+
+    expect(html).toContain('Frase &lt;b&gt;forte&lt;/b&gt;');
+    expect(html).toContain('font-size:22px');
+  });
+
+  it('no tema azul o destaque usa texto branco', () => {
+    expect(bloco.destaque('Oi', 'azul')).toContain('color:#ffffff');
   });
 });

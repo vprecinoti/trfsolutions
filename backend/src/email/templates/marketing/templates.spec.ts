@@ -17,6 +17,24 @@ describe('aniversarioTemplate', () => {
     expect(html).toContain(link);
   });
 
+  it.each(['claro', 'azul'] as const)(
+    'traz a frase pedida em destaque e a mensagem longa (%s)',
+    (tema) => {
+      const { html } = aniversarioTemplate({
+        nome: 'Maria Silva',
+        tema,
+        linkDescadastro: link,
+      });
+
+      expect(html).toContain(
+        'Parabéns! Que a sua nova idade seja marcada por grandes sonhos realizados — e com as finanças sempre no azul.',
+      );
+      expect(html).toContain('font-size:22px');
+      expect(html).toContain('href="https://trfsolutions.com.br"');
+      expect(html.match(/<p /g)!.length).toBeGreaterThanOrEqual(6);
+    },
+  );
+
   it('escapa HTML no nome', () => {
     const { html } = aniversarioTemplate({
       nome: '<script>alert(1)</script>&"Cia" Silva',
@@ -47,7 +65,10 @@ describe('newsletterTemplate', () => {
     const { subject, html } = newsletterTemplate({
       assunto: 'Novidades de dezembro',
       tema: 'claro',
-      blocos: [bloco.titulo('Olá', 'claro'), bloco.botao('Ver', 'https://x.com', 'claro')],
+      blocos: [
+        bloco.titulo('Olá', 'claro'),
+        bloco.botao('Ver', 'https://x.com', 'claro'),
+      ],
       linkDescadastro: link,
     });
 

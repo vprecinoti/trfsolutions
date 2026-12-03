@@ -1,5 +1,5 @@
 import { bloco, type TemaEmail } from './blocos';
-import { emailLayout } from './layout';
+import { emailLayout, linksMarketing } from './layout';
 
 interface AniversarioOpts {
   nome: string;
@@ -18,17 +18,37 @@ export function aniversarioTemplate(opts: AniversarioOpts): {
     ? `Feliz aniversário, ${primeiroNome}! 🎉`
     : 'Feliz aniversário! 🎉';
 
+  const titulo = primeiroNome
+    ? `Feliz aniversário, ${primeiroNome}!`
+    : 'Feliz aniversário!';
+
   const conteudo = [
-    bloco.titulo(subject, tema),
+    bloco.heroi('🎉', titulo, tema),
     bloco.texto(
-      'Hoje é um dia especial e queremos celebrar com você. Agradecemos por confiar na TRF Solutions para cuidar do seu planejamento financeiro.',
+      'Hoje é o seu dia, e toda a equipe da TRF Solutions quer celebrar junto com você.',
       tema,
     ),
     bloco.texto(
-      'Que este novo ciclo traga muita saúde, alegria e conquistas.',
+      'Mais do que clientes, enxergamos pessoas com sonhos, projetos e histórias. Cada conquista sua nos motiva a trabalhar com ainda mais dedicação, imparcialidade e cuidado com o seu planejamento financeiro.',
       tema,
     ),
-    bloco.texto('Um abraço, Equipe TRF Solutions', tema),
+    bloco.destaque(
+      'Parabéns! Que a sua nova idade seja marcada por grandes sonhos realizados — e com as finanças sempre no azul.',
+      tema,
+    ),
+    bloco.texto(
+      'Que este novo ciclo traga muita saúde, tempo de qualidade com quem você ama e a tranquilidade de ver cada meta saindo do papel. Estaremos ao seu lado em cada passo dessa jornada.',
+      tema,
+    ),
+    bloco.texto(
+      'Aproveite o seu dia. Quando quiser conversar sobre os próximos objetivos, é só nos chamar.',
+      tema,
+    ),
+    bloco.botao('Conheça a TRF Solutions', linksMarketing().site, tema),
+    bloco
+      .texto('Com carinho,', tema)
+      .replace('margin:0 0 16px', 'margin:0 0 2px'),
+    bloco.texto('Equipe TRF Solutions', tema),
   ].join('\n');
 
   return {

@@ -12,14 +12,15 @@ import { newsletterTemplate } from '../src/email/templates/marketing/newsletter.
 const saida = join(__dirname, '..', '..', 'docs', 'email-previews');
 mkdirSync(saida, { recursive: true });
 
+// Prévia: mostra o botão do Instagram com um link de exemplo (o real vem de
+// MARKETING_INSTAGRAM_URL em produção).
+process.env.MARKETING_INSTAGRAM_URL ??= 'https://www.instagram.com/';
+
 const temas: TemaEmail[] = ['claro', 'azul'];
 
 // Nas prévias locais, aponta as logos para frontend/public (sem depender da internet).
 const localizar = (html: string) =>
-  html.replace(
-    'https://app.trfsolutions.com.br/',
-    '../../frontend/public/',
-  );
+  html.replace('https://app.trfsolutions.com.br/', '../../frontend/public/');
 
 for (const tema of temas) {
   const aniversario = aniversarioTemplate({
@@ -50,7 +51,11 @@ for (const tema of temas) {
         'Revise suas metas, ajuste o orçamento e fale com a nossa equipe para um diagnóstico gratuito.',
         tema,
       ),
-      bloco.botao('Falar com a equipe', 'https://app.trfsolutions.com.br', tema),
+      bloco.botao(
+        'Falar com a equipe',
+        'https://app.trfsolutions.com.br',
+        tema,
+      ),
     ],
   });
   writeFileSync(
