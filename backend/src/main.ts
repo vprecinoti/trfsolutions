@@ -4,7 +4,9 @@ import { AppModule } from './app.module';
 import { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true, // necessário para validar a assinatura do webhook do Resend
+  });
   app.set('trust proxy', 1);
   // Formulários completos e PDFs em base64 ultrapassam facilmente o padrão de 100 KB.
   // O teto continua limitado para evitar consumo irrestrito de memória.

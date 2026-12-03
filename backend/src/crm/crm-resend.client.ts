@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Resend } from 'resend';
+import { Resend, type WebhookEventPayload } from 'resend';
 
 export const SEGMENTOS_CRM = [
   'crm_novos',
@@ -171,6 +171,30 @@ export class CrmResendClient {
         this.api.contacts.segments.add({ contactId: contatoId, segmentId: alvo }),
       );
     }
+  }
+
+  /** Valida a assinatura Svix do webhook e devolve o evento; lança se inválida. */
+  verificarWebhook(
+    payload: string,
+    headers: Record<string, string | string[] | undefined>,
+  ): WebhookEventPayload {
+    const segredo = this.config.get<string>('RESEND_WEBHOOK_SECRET');
+    if (!segredo) throw new Error('RESEND_WEBHOOK_SECRET não configurado');
+
+    const valor = (nome: string): string => {
+      const v = headers[nome];
+      return typeof v === 'string' ? v : '';
+    };
+    const h = {
+      id: valor('svix-id'),
+      timestamp: valor('svix-timestamp'),
+      signature: valor('svix-signature'),
+    };
+    return this.api.webhooks.verify({
+      payload,
+      headers: h,
+      webhookSecret: segredo,
+    });
   }
 
   async marcarDescadastrado(email: string): Promise<void> {
