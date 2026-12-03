@@ -42,7 +42,20 @@ export class CrmSyncService {
   ) {}
 
   async sincronizarLead(lead: Lead): Promise<'ok' | 'ignorado' | 'erro'> {
-    if (!emailValido(lead.email)) return 'ignorado';
+    if (!emailValido(lead.email)) {
+      // Marca como processado: sem e-mail válido não há o que sincronizar, e
+      // sem isso o lead voltaria à fila a cada rodada. Editar o lead (updatedAt
+      // maior) o recoloca na fila.
+      await this.prisma.lead
+        .update({
+          where: { id: lead.id },
+          data: { crmSyncedAt: new Date(), updatedAt: lead.updatedAt },
+        })
+        .catch((err) =>
+          this.logger.error(`Falha ao marcar lead ${lead.id} como ignorado`, err),
+        );
+      return 'ignorado';
+    }
 
     try {
       const contatoId = await this.resend.upsertContato({

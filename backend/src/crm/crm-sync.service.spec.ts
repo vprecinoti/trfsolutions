@@ -42,6 +42,18 @@ function setup() {
 }
 
 describe('CrmSyncService.sincronizarLead', () => {
+  it('lead ignorado é marcado como processado (sem contato) para não voltar à fila', async () => {
+    const { service, prismaMock } = setup();
+    const lead = leadBase({ email: 'sem-arroba' });
+
+    await service.sincronizarLead(lead as never);
+
+    expect(prismaMock.lead.update).toHaveBeenCalledWith({
+      where: { id: 'lead-1' },
+      data: { crmSyncedAt: expect.any(Date), updatedAt: lead.updatedAt },
+    });
+  });
+
   it('lead sem e-mail ou com e-mail inválido é ignorado sem chamar o Resend', async () => {
     const { service, clientMock } = setup();
 
