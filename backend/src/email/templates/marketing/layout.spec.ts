@@ -1,7 +1,8 @@
 import { bloco, escapeHtml } from './blocos';
 import { emailLayout } from './layout';
 
-const LOGO = 'https://app.trfsolutions.com.br/trf-logo.png';
+const LOGO_AZUL = 'https://app.trfsolutions.com.br/blue.png';
+const LOGO_BRANCA = 'https://app.trfsolutions.com.br/white.png';
 const base = {
   conteudo: '<p>Olá</p>',
   linkDescadastro: 'https://api.trf.com/public/marketing/unsubscribe?token=abc',
@@ -13,7 +14,8 @@ describe('emailLayout', () => {
 
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('background:#ffffff');
-    expect(html).toContain(LOGO);
+    expect(html).toContain(LOGO_AZUL);
+    expect(html).not.toContain(LOGO_BRANCA);
     expect(html).toContain('<p>Olá</p>');
     expect(html).toContain(`href="${base.linkDescadastro}"`);
     expect(html).toContain('TRF Solutions - Consultoria Financeira');
@@ -23,6 +25,8 @@ describe('emailLayout', () => {
     const html = emailLayout({ ...base, tema: 'azul' });
 
     expect(html).toContain('background:#2563eb');
+    expect(html).toContain(LOGO_BRANCA);
+    expect(html).not.toContain(LOGO_AZUL);
     expect(html).not.toContain('background:#ffffff;color:#0f172a');
   });
 
