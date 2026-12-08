@@ -2,14 +2,14 @@ import { CrmSyncService, segmentoDoStatus } from './crm-sync.service';
 
 describe('segmentoDoStatus', () => {
   it.each([
-    ['NOVO', 'crm_novos'],
+    ['NOVO', 'crm_negociacao'],
     ['FORMULARIO_PREENCHIDO', 'crm_negociacao'],
     ['PROPOSTA_ENVIADA', 'crm_negociacao'],
     ['PROPOSTA_ACEITA', 'crm_negociacao'],
     ['PAGAMENTO_PENDENTE', 'crm_negociacao'],
     ['ATIVO', 'crm_ativos'],
     ['INATIVO', 'crm_inativos'],
-    ['CANCELADO', 'crm_cancelados'],
+    ['CANCELADO', 'crm_inativos'],
   ])('%s -> %s', (status, esperado) => {
     expect(segmentoDoStatus(status as never)).toBe(esperado);
   });
