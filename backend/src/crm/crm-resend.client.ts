@@ -2,12 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend, type WebhookEventPayload } from 'resend';
 
+// O plano do Resend da TRF permite 3 segmentos. O status exato de cada
+// contato continua na propriedade `status`.
 export const SEGMENTOS_CRM = [
-  'crm_novos',
   'crm_negociacao',
   'crm_ativos',
   'crm_inativos',
-  'crm_cancelados',
 ] as const;
 
 export const PROPRIEDADES_CRM = [
@@ -80,9 +80,13 @@ export class CrmResendClient {
 
   private async garantirPropriedades(): Promise<void> {
     if (this.propriedadesGarantidas) return;
-    const existentes = await this.chamar(() => this.api.contactProperties.list());
+    const existentes = await this.chamar(() =>
+      this.api.contactProperties.list(),
+    );
     const chaves = new Set(
-      ((existentes as { data?: { key: string }[] }).data ?? []).map((p) => p.key),
+      ((existentes as { data?: { key: string }[] }).data ?? []).map(
+        (p) => p.key,
+      ),
     );
     for (const key of PROPRIEDADES_CRM) {
       if (!chaves.has(key)) {
@@ -155,7 +159,10 @@ export class CrmResendClient {
   }
 
   /** Deixa o contato apenas no segmento `nomeSegmento` entre os segmentos crm_*. */
-  async definirSegmento(contatoId: string, nomeSegmento: string): Promise<void> {
+  async definirSegmento(
+    contatoId: string,
+    nomeSegmento: string,
+  ): Promise<void> {
     const ids = await this.mapaSegmentos();
     const alvo = ids.get(nomeSegmento);
     if (!alvo) throw new Error(`Segmento desconhecido: ${nomeSegmento}`);
@@ -166,18 +173,29 @@ export class CrmResendClient {
     const idsAtuais = new Set(
       ((atuais as { data?: { id: string }[] }).data ?? []).map((s) => s.id),
     );
-    const idsCrm = new Set(ids.values());
+    // Só os segmentos crm_*: listas manuais do dono nunca são mexidas.
+    const idsCrm = new Set(
+      SEGMENTOS_CRM.map((nome) => ids.get(nome)).filter(
+        (id): id is string => !!id,
+      ),
+    );
 
     for (const id of idsAtuais) {
       if (id !== alvo && idsCrm.has(id)) {
         await this.chamar(() =>
-          this.api.contacts.segments.remove({ contactId: contatoId, segmentId: id }),
+          this.api.contacts.segments.remove({
+            contactId: contatoId,
+            segmentId: id,
+          }),
         );
       }
     }
     if (!idsAtuais.has(alvo)) {
       await this.chamar(() =>
-        this.api.contacts.segments.add({ contactId: contatoId, segmentId: alvo }),
+        this.api.contacts.segments.add({
+          contactId: contatoId,
+          segmentId: alvo,
+        }),
       );
     }
   }
@@ -208,7 +226,9 @@ export class CrmResendClient {
 
   async marcarDescadastrado(email: string): Promise<void> {
     if (!this.configurado) {
-      this.logger.warn('RESEND_FULL_API_KEY ausente: descadastro não replicado');
+      this.logger.warn(
+        'RESEND_FULL_API_KEY ausente: descadastro não replicado',
+      );
       return;
     }
     await this.chamar(() =>

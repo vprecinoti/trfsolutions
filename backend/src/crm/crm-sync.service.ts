@@ -4,22 +4,17 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CrmResendClient } from './crm-resend.client';
 import { formatarDataCivil } from './datas';
 
-export type SegmentoCrm =
-  | 'crm_novos'
-  | 'crm_negociacao'
-  | 'crm_ativos'
-  | 'crm_inativos'
-  | 'crm_cancelados';
+export type SegmentoCrm = 'crm_negociacao' | 'crm_ativos' | 'crm_inativos';
 
 const SEGMENTO_POR_STATUS: Record<LeadStatus, SegmentoCrm> = {
-  NOVO: 'crm_novos',
+  NOVO: 'crm_negociacao',
   FORMULARIO_PREENCHIDO: 'crm_negociacao',
   PROPOSTA_ENVIADA: 'crm_negociacao',
   PROPOSTA_ACEITA: 'crm_negociacao',
   PAGAMENTO_PENDENTE: 'crm_negociacao',
   ATIVO: 'crm_ativos',
   INATIVO: 'crm_inativos',
-  CANCELADO: 'crm_cancelados',
+  CANCELADO: 'crm_inativos',
 };
 
 export function segmentoDoStatus(status: LeadStatus): SegmentoCrm {
@@ -94,7 +89,10 @@ export class CrmSyncService {
             : '',
         },
       });
-      await this.resend.definirSegmento(contatoId, segmentoDoStatus(lead.status));
+      await this.resend.definirSegmento(
+        contatoId,
+        segmentoDoStatus(lead.status),
+      );
 
       await this.marcar(lead, {
         crmContactId: contatoId,
@@ -103,7 +101,10 @@ export class CrmSyncService {
       });
       return 'ok';
     } catch (err) {
-      this.logger.error(`Falha ao sincronizar lead ${lead.id} com o Resend`, err);
+      this.logger.error(
+        `Falha ao sincronizar lead ${lead.id} com o Resend`,
+        err,
+      );
       await this.marcar(lead, { crmSyncErroAt: new Date() });
       return 'erro';
     }
